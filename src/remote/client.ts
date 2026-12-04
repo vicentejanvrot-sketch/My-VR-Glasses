@@ -11,7 +11,8 @@ export type PcState = {
   layout: Layout; layoutOverride: Layout; depth: number; screenScale: number; volume: number; muted: boolean;
   audioTracks: string[]; audioTrack: number; subtitleTracks: string[]; subtitleTrack: number;
   subtitleScale: number; subtitleBacking: boolean; outputStereo: boolean; glassesConnected: boolean;
-  glassesName?: string; glassesControl: boolean; sceneId?: string; notice?: string;
+  glassesName?: string; glassesControl: boolean;
+  glassesBrightness?: number | null; glassesDimming?: number | null; glassesStereo?: boolean | null; sceneId?: string; notice?: string;
 };
 export type Pairing = { host: string; port: number; pin: string; name?: string };
 export type Command = { cmd: string; id?: string; text?: string; value?: number; index?: number; flag?: boolean };

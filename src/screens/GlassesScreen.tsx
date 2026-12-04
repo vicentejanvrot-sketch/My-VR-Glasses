@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { keepWatching, sorted, useLibrary } from '../library';
+import { play } from '../playback';
 import { Btn, Chip, Group, Header, ListRow, Section, Segmented, Stepper, T } from '../components/ui';
 import { send, useRemote } from '../remote/client';
 import { allScenes, applyScene, deleteCustom, detail, saveCustom, Scene, setPrefs, usePrefs } from '../scenes';
@@ -13,6 +15,7 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
   const [tab, setTab] = useState(0);
   const pc = r.status === 'connected' ? r.state : undefined;
   const scenes = allScenes(prefs);
+  const ctl = !!pc?.glassesControl;
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,6 +69,8 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
         {!pc && onOpenRemote && <Btn label="Connect" on onPress={onOpenRemote} />}
       </View>
 
+      {!pc && <Preview />}
+
       <Text style={st.h2}>Ready-made scenes</Text>
       <T dim style={{ fontSize: 13, marginTop: 2 }}>
         One tap sets the screen size and depth{r.status === 'connected' ? ' here and on the PC' : ''}.
@@ -101,6 +106,17 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
             <ListRow glyph="⟲" label="Bring the screen back in front of you" disabled={!pc} onPress={() => send({ cmd: 'recenter' })} />
           </Group>
 
+          {ctl && <>
+            <Section title="Glasses display" />
+            <Group>
+              <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+                <Segmented labels={['2D', '3D (side by side)']} value={pc!.glassesStereo == null ? -1 : pc!.glassesStereo ? 1 : 0}
+                  onChange={i => { send({ cmd: 'stereo', flag: i === 1 }); done(i === 1 ? 'Glasses in 3D' : 'Glasses in 2D'); }} />
+                <T dim style={{ fontSize: 12, marginTop: 8 }}>Switches the glasses plugged into the PC. The picture blinks for a second while they change.</T>
+              </View>
+            </Group>
+          </>}
+
           <Section title="3D on this iPhone" />
           <Group>
             <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
@@ -125,11 +141,22 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
         <>
           <Section title="Colour" />
           <Group>
-            <ListRow glyph="☀︎" label="Brightness" value="On the glasses" disabled />
-            <ListRow glyph="◐" label="Dimming" value="On the glasses" disabled />
+            {ctl ? (
+              <Stepper label="Brightness" value={pc!.glassesBrightness ?? 6} display={String(pc!.glassesBrightness ?? '—')} step={1} min={0} max={9}
+                onChange={v => { send({ cmd: 'brightness', index: v }); done(`Brightness ${v}`); }} />
+            ) : <ListRow glyph="☀︎" label="Brightness" value="On the glasses" disabled />}
+            {ctl ? (
+              <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+                <Text style={st.label}>Dimming</Text>
+                <Segmented labels={['Clear', 'Medium', 'Dark']} value={pc!.glassesDimming ?? -1}
+                  onChange={i => { send({ cmd: 'dimming', index: i }); done(`Dimming ${['clear', 'medium', 'dark'][i]}`); }} />
+              </View>
+            ) : <ListRow glyph="◐" label="Dimming" value="On the glasses" disabled />}
             <ListRow glyph="🌡" label="Colour temperature" value="On the glasses" disabled />
           </Group>
-          <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4 }}>These need the glasses' private control protocol and come in a later update.</T>
+          <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4 }}>
+            {ctl ? 'Changes go straight to the glasses plugged into your PC.' : 'Brightness and dimming work when the phone is connected to the PC and the glasses are plugged into it.'}
+          </T>
 
           <Section title="Sound" />
           <Group>
@@ -163,6 +190,36 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
   );
 }
 
+/**
+ * Live preview of what the iPhone player will put on the glasses. The phone's screen is mirrored
+ * to the glasses, so every change here is visible on them straight away.
+ */
+function Preview() {
+  const prefs = usePrefs();
+  const lib = useLibrary();
+  const v = keepWatching(lib)[0] ?? sorted(lib)[0];
+  const sbs = prefs.eyeView === 'both';
+  const pct = `${prefs.screenScale * 100}%` as const;
+  const pic = (key: string) => v?.thumb
+    ? <Image key={key} source={{ uri: v.thumb }} style={{ flex: 1 }} resizeMode="cover" />
+    : <View key={key} style={{ flex: 1, backgroundColor: '#3A3A3C', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.dim }}>▶</Text></View>;
+  return (
+    <View style={{ marginTop: 12 }}>
+      <View style={st.stage}>
+        <View style={{ width: pct, height: pct, flexDirection: 'row', gap: sbs ? 2 : 0 }}>
+          {sbs ? [pic('l'), pic('r')] : pic('one')}
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+        <T dim style={{ fontSize: 12, flex: 1 }}>
+          Preview: {Math.round(prefs.screenScale * 100)}% screen · {sbs ? '3D view, one picture per eye' : '2D view'}
+        </T>
+        {v && <Chip label="▶ Play on the glasses" on onPress={() => play(v)} />}
+      </View>
+    </View>
+  );
+}
+
 const fmtDepth = (d: number) => (d > 0 ? '+' : '') + d.toFixed(2);
 
 function SceneTile({ s, color, selected, onPress, onLong }: { s: Scene; color: string; selected: boolean; onPress: () => void; onLong: () => void }) {
@@ -188,6 +245,7 @@ const st = StyleSheet.create({
   check: { position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   custom: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A', alignItems: 'center', justifyContent: 'center' },
   label: { color: C.dim, fontSize: 13 },
+  stage: { aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 14, borderWidth: 1, borderColor: '#3A3A3C', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 12, marginTop: 10, borderWidth: 1 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: 200, backgroundColor: 'rgba(44,44,46,0.97)', borderRadius: 14, padding: 12 },
 });
