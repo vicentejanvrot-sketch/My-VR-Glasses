@@ -1,0 +1,37 @@
+name: TestFlight build
+
+# Builds a new iPhone app on EAS and sends it to TestFlight when something native changes
+# (packages, app.json, eas.json, icons). JavaScript-only changes don't need this: the
+# "EAS Update" workflow already delivers them to installed apps in a minute.
+# Can also be started by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - app.json
+      - eas.json
+      - assets/**
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      # --no-wait: the build and the TestFlight upload carry on on Expo's servers.
+      - name: Build and send to TestFlight
+        run: eas build --platform ios --profile production --auto-submit --non-interactive --no-wait
