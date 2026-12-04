@@ -2,10 +2,10 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn, Card, Section, Stepper, s as ui, T } from '../components/ui';
+import { Btn, Card, Chip, Header, Round, Section, Stepper, s as ui, T } from '../components/ui';
 import { connect, disconnect, parsePairing, send, thumbUrl, useRemote } from '../remote/client';
 import { LAYOUTS, layoutName } from '../stereo';
-import { C, fmt } from '../theme';
+import { BOTTOM, C, fmt, SCENE_COLORS } from '../theme';
 import { Seek } from './PlayerScreen';
 
 /** Control the Windows app: pair by scanning its QR code, then play, skip, change 3D, scenes, tracks. */
@@ -32,6 +32,7 @@ function Pair() {
 
   return (
     <ScrollView contentContainerStyle={st.page}>
+      <Header title="PC remote" />
       <T style={st.h1}>Control your PC</T>
       <T dim>Open My VR Glasses on the PC, go to Phone remote, and scan the code. The phone and the PC must be on the same Wi-Fi.</T>
       {scanning ? (
@@ -64,25 +65,23 @@ function Controls() {
   const s = r.state;
   return (
     <ScrollView contentContainerStyle={st.page}>
-      <View style={[ui.row, { justifyContent: 'space-between' }]}>
-        <T style={st.h1}>{r.pcName ?? r.pairing?.host}</T>
-        <Btn label="Disconnect" onPress={() => disconnect(true)} />
-      </View>
+      <Header title="PC remote" right={<Btn label="Disconnect" onPress={() => disconnect(true)} />} />
+      <T style={st.h1}>{r.pcName ?? r.pairing?.host}</T>
       <T dim>{r.status === 'connected' ? (s?.glassesConnected ? `Glasses: ${s.glassesName} · ${s.outputStereo ? '3D mode' : '2D mode'}` : 'Glasses not found on the PC') : r.error ?? 'Connecting…'}</T>
 
       <Card>
         <T style={{ fontWeight: '600', fontSize: 17 }} numberOfLines={1}>{s?.open ? s.title : 'Nothing playing'}</T>
         <Seek position={s?.position ?? 0} duration={s?.duration ?? 0} onSeek={t => send({ cmd: 'seekTo', value: t })} />
-        <View style={[ui.row, { justifyContent: 'center' }]}>
-          <Btn big label="−5m" onPress={() => send({ cmd: 'seekBy', value: -300 })} />
-          <Btn big label="−30" onPress={() => send({ cmd: 'seekBy', value: -30 })} />
-          <Btn big on label={s?.playing ? '❚❚' : '▶'} onPress={() => { void Haptics.selectionAsync(); send({ cmd: 'toggle' }); }} />
-          <Btn big label="+30" onPress={() => send({ cmd: 'seekBy', value: 30 })} />
-          <Btn big label="+5m" onPress={() => send({ cmd: 'seekBy', value: 300 })} />
+        <View style={[ui.row, { justifyContent: 'center', gap: 12, marginTop: 4 }]}>
+          <Round glyph="«" size={42} label="Back 5 minutes" onPress={() => send({ cmd: 'seekBy', value: -300 })} />
+          <Round glyph="↺" size={46} label="Back 30 seconds" onPress={() => send({ cmd: 'seekBy', value: -30 })} />
+          <Round glyph={s?.playing ? '❚❚' : '▶'} size={64} primary label={s?.playing ? 'Pause' : 'Play'} onPress={() => { void Haptics.selectionAsync(); send({ cmd: 'toggle' }); }} />
+          <Round glyph="↻" size={46} label="Forward 30 seconds" onPress={() => send({ cmd: 'seekBy', value: 30 })} />
+          <Round glyph="»" size={42} label="Forward 5 minutes" onPress={() => send({ cmd: 'seekBy', value: 300 })} />
         </View>
-        <View style={[ui.row, { marginTop: 10 }]}>
-          <Btn label="Bring screen back" onPress={() => send({ cmd: 'recenter' })} />
-          <Btn label="Stop" onPress={() => send({ cmd: 'stop' })} />
+        <View style={[ui.row, { marginTop: 14, justifyContent: 'center' }]}>
+          <Chip label="⟲ Bring the screen back" onPress={() => send({ cmd: 'recenter' })} style={{ backgroundColor: C.raised }} />
+          <Chip label="■ Stop" onPress={() => send({ cmd: 'stop' })} style={{ backgroundColor: C.raised }} />
         </View>
         {s?.notice ? <T style={{ color: C.warn, marginTop: 8, fontSize: 13 }}>{s.notice}</T> : null}
       </Card>
@@ -91,7 +90,7 @@ function Controls() {
         <Section title="3D" />
         <Card>
           <View style={ui.row}>
-            {LAYOUTS.map(([k, n]) => <Btn key={k} label={n} on={(s.layoutOverride ?? 'auto') === k} onPress={() => send({ cmd: 'layout', text: k })} />)}
+            {LAYOUTS.map(([k, n]) => <Chip key={k} label={n} on={(s.layoutOverride ?? 'auto') === k} onPress={() => send({ cmd: 'layout', text: k })} style={{ backgroundColor: (s.layoutOverride ?? 'auto') === k ? C.accent : C.raised }} />)}
           </View>
           <Stepper label="Depth (closer − / + further)" value={s.depth} display={(s.depth > 0 ? '+' : '') + s.depth.toFixed(2)} step={0.25} min={-5} max={5}
             onChange={v => send({ cmd: 'depth', value: v })} />
@@ -119,7 +118,7 @@ function Controls() {
 
       <Section title="Scenes" />
       <View style={[ui.row, { marginTop: 8 }]}>
-        {r.scenes.map(sc => <Btn key={sc.id} label={sc.name} on={s?.sceneId === sc.id} onPress={() => send({ cmd: 'scene', text: sc.id })} />)}
+        {r.scenes.map((sc, i) => <Chip key={sc.id} label={sc.name} on={s?.sceneId === sc.id} color={SCENE_COLORS[i % SCENE_COLORS.length]} onPress={() => send({ cmd: 'scene', text: sc.id })} />)}
       </View>
 
       <Section title="On the PC" />
@@ -139,12 +138,12 @@ function Controls() {
 }
 
 const st = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40 },
-  h1: { fontSize: 24, fontWeight: '700', marginBottom: 4 },
+  page: { paddingHorizontal: 16, paddingBottom: BOTTOM },
+  h1: { fontSize: 20, fontWeight: '700', marginTop: 6, marginBottom: 4 },
   camera: { height: 320, borderRadius: 16, overflow: 'hidden', marginTop: 16 },
-  input: { backgroundColor: '#1e2433', color: C.text, borderRadius: 10, padding: 12, fontSize: 17, borderColor: C.line, borderWidth: 1 },
+  input: { backgroundColor: C.raised, color: C.text, borderRadius: 10, padding: 12, fontSize: 17 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
-  item: { width: '48%', backgroundColor: C.card, borderRadius: 14, overflow: 'hidden', borderColor: C.line, borderWidth: 1 },
+  item: { width: '48%', backgroundColor: C.card, borderRadius: 14, overflow: 'hidden' },
   thumb: { width: '100%', aspectRatio: 16 / 9 },
   progress: { height: 3, backgroundColor: C.accent },
   itemTitle: { color: C.text, fontSize: 14, paddingHorizontal: 10, paddingTop: 8 },

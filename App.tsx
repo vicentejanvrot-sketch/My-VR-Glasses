@@ -1,22 +1,25 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import NowPlayingBar from './src/components/NowPlayingBar';
 import { initLibrary, rescan } from './src/library';
+import { closePlayer, usePlaying } from './src/playback';
 import { restorePairing } from './src/remote/client';
+import { initPrefs } from './src/scenes';
+import GlassesScreen from './src/screens/GlassesScreen';
 import LibraryScreen from './src/screens/LibraryScreen';
+import PlayerScreen from './src/screens/PlayerScreen';
 import RemoteScreen from './src/screens/RemoteScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { C } from './src/theme';
 
-type Tab = 'library' | 'remote' | 'settings';
-const TABS: [Tab, string, string][] = [['library', 'Library', '▶'], ['remote', 'PC remote', '🖥'], ['settings', 'Glasses', '🕶']];
-const TITLES: Record<Tab, string> = { library: 'Library', remote: 'PC remote', settings: 'Glasses & settings' };
+export type Tab = 'video' | 'pc' | 'glasses' | 'settings';
+const TABS: [Tab, string, string][] = [['video', 'Video', '▶︎'], ['pc', 'PC remote', '⌘'], ['glasses', 'Glasses', '◎'], ['settings', 'Settings', '⚙︎']];
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('library');
-
   useEffect(() => {
+    void initPrefs();
     void initLibrary();
     void restorePairing();
     // Files copied in from Finder or the Files app appear when the app comes back to the front.
@@ -27,31 +30,51 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <SafeAreaView style={st.root} edges={['top']}>
-        <Text style={st.title}>{TITLES[tab]}</Text>
-        <View style={{ flex: 1 }}>
-          {tab === 'library' && <LibraryScreen />}
-          {tab === 'remote' && <RemoteScreen />}
-          {tab === 'settings' && <SettingsScreen />}
-        </View>
-        <SafeAreaView edges={['bottom']} style={st.bar}>
-          {TABS.map(([k, label, icon]) => (
-            <Pressable key={k} onPress={() => setTab(k)} style={st.tab} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
-              <Text style={[st.icon, tab === k && { opacity: 1 }]}>{icon}</Text>
-              <Text style={[st.tabText, tab === k && { color: C.accent }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </SafeAreaView>
-      </SafeAreaView>
+      <Shell />
     </SafeAreaProvider>
+  );
+}
+
+function Shell() {
+  const [tab, setTab] = useState<Tab>('video');
+  const playing = usePlaying();
+  const insets = useSafeAreaInsets();
+  return (
+    <SafeAreaView style={st.root} edges={['top']}>
+      <View style={{ flex: 1 }}>
+        {tab === 'video' && <LibraryScreen />}
+        {tab === 'pc' && <RemoteScreen />}
+        {tab === 'glasses' && <GlassesScreen />}
+        {tab === 'settings' && <SettingsScreen />}
+      </View>
+
+      {/* Floating mini player and tab bar, like the PC app. */}
+      <View pointerEvents="box-none" style={[st.float, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <NowPlayingBar onOpenRemote={() => setTab('pc')} hidden={tab === 'pc'} />
+        <View style={st.bar}>
+          {TABS.map(([k, label, icon]) => {
+            const on = tab === k;
+            return (
+              <Pressable key={k} onPress={() => setTab(k)} style={[st.tab, on && { backgroundColor: C.raised }]}
+                accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
+                <Text style={[st.icon, { color: on ? C.accent : C.dim }]}>{icon}</Text>
+                <Text style={[st.tabText, { color: on ? C.text : C.dim }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {playing && <PlayerScreen key={playing.id} video={playing} onClose={closePlayer} />}
+    </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  title: { color: C.text, fontSize: 30, fontWeight: '700', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
-  bar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#0f121a' },
-  tab: { flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
-  icon: { fontSize: 20, opacity: 0.6 },
-  tabText: { color: C.dim, fontSize: 11, marginTop: 2 },
+  float: { position: 'absolute', left: 12, right: 12, bottom: 0, gap: 8 },
+  bar: { flexDirection: 'row', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 30, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: '#3A3A3C' },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 24 },
+  icon: { fontSize: 18 },
+  tabText: { fontSize: 11, marginTop: 2, fontWeight: '500' },
 });

@@ -4,10 +4,11 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, s as ui } from '../components/ui';
-import { effectiveLayout, find, LocalVideo, savePosition, update } from '../library';
+import { Btn, Chip, Round, Stepper, s as ui } from '../components/ui';
+import { effectiveLayout, find, LocalVideo, savePosition, toggleFavourite, update, useLibrary } from '../library';
+import { allScenes, applyScene, setPrefs, usePrefs } from '../scenes';
 import { is3D, Layout, LAYOUTS, layoutName } from '../stereo';
-import { C, fmt } from '../theme';
+import { C, fmt, SCENE_COLORS } from '../theme';
 
 /**
  * Full-screen player on the phone. With the glasses plugged in, iOS mirrors this screen to them.
@@ -17,8 +18,11 @@ import { C, fmt } from '../theme';
 export default function PlayerScreen({ video, onClose }: { video: LocalVideo; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [chrome, setChrome] = useState(true);
-  const [eyeView, setEyeView] = useState<'both' | 'left'>('both');
-  const [sheet, setSheet] = useState<null | 'layout' | 'audio' | 'subs'>(null);
+  const prefs = usePrefs();
+  useLibrary(); // re-render when favourites or the 3D format change
+  const eyeView = prefs.eyeView;
+  const setEyeView = (f: (v: 'both' | 'left') => 'both' | 'left') => setPrefs({ eyeView: f(eyeView) });
+  const [sheet, setSheet] = useState<null | 'layout' | 'audio' | 'subs' | 'screen'>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSave = useRef(0);
@@ -91,8 +95,10 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
   return (
     <Modal visible animationType="fade" supportedOrientations={['landscape']} onRequestClose={close}>
       <View style={st.root}>
-        <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-          <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+          <View style={{ width: `${prefs.screenScale * 100}%`, height: `${prefs.screenScale * 100}%`, overflow: 'hidden' }}>
+            <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
+          </View>
         </View>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (chrome ? setChrome(false) : poke())} />
 
@@ -100,22 +106,29 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
 
         {chrome && (
           <>
-            <View style={[st.top, { paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }]}>
-              <Btn label="Close" onPress={close} />
-              <Text style={st.title} numberOfLines={1}>{item.title}</Text>
-              <Btn label={layoutName(layout)} onPress={() => setSheet('layout')} />
-              {is3D(layout) && <Btn label={eyeView === 'both' ? '3D view' : '2D view'} on={eyeView === 'both'} onPress={() => setEyeView(v => (v === 'both' ? 'left' : 'both'))} />}
+            <View style={[st.top, { paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]}>
+              <Round glyph="✕" size={40} onPress={close} label="Close" />
+              <View style={{ flex: 1 }}>
+                <Text style={st.title} numberOfLines={1}>{item.title}</Text>
+                <Text style={st.sub} numberOfLines={1}>{layoutName(layout)}{is3D(layout) ? (eyeView === 'both' ? ' · 3D view' : ' · 2D view') : ''}</Text>
+              </View>
+              <Round glyph={item.favourite ? '★' : '☆'} size={40} onPress={() => toggleFavourite(item.id)} label="Favourite" />
+              <Chip label="3D format" onPress={() => setSheet('layout')} />
+              {is3D(layout) && <Chip label={eyeView === 'both' ? '3D view' : '2D view'} on={eyeView === 'both'} onPress={() => setEyeView(v => (v === 'both' ? 'left' : 'both'))} />}
+              <Chip label="Screen" onPress={() => setSheet('screen')} />
             </View>
-            <View style={[st.bottom, { paddingLeft: insets.left + 12, paddingRight: insets.right + 12, paddingBottom: insets.bottom + 10 }]}>
+            <View style={[st.bottom, { paddingLeft: insets.left + 18, paddingRight: insets.right + 18, paddingBottom: insets.bottom + 12 }]}>
               <Seek position={time.currentTime} duration={duration} onSeek={t => { player.currentTime = t; poke(); }} />
-              <View style={[ui.row, { justifyContent: 'center' }]}>
-                <Btn big label="−5m" onPress={() => skip(-300)} />
-                <Btn big label="−30" onPress={() => skip(-30)} />
-                <Btn big on label={isPlaying ? '❚❚' : '▶'} onPress={() => { isPlaying ? player.pause() : player.play(); poke(); }} />
-                <Btn big label="+30" onPress={() => skip(30)} />
-                <Btn big label="+5m" onPress={() => skip(300)} />
-                <Btn label="Audio" disabled={audio.availableAudioTracks.length < 2} onPress={() => setSheet('audio')} />
-                <Btn label="Subtitles" disabled={subs.availableSubtitleTracks.length === 0} onPress={() => setSheet('subs')} />
+              <View style={st.transport}>
+                <Chip label="Audio" onPress={() => { if (audio.availableAudioTracks.length > 1) setSheet('audio'); }} style={audio.availableAudioTracks.length < 2 ? { opacity: 0.35 } : undefined} />
+                <View style={{ flex: 1 }} />
+                <Round glyph="«" size={44} label="Back 5 minutes" onPress={() => skip(-300)} />
+                <Round glyph="↺" size={48} label="Back 30 seconds" onPress={() => skip(-30)} />
+                <Round glyph={isPlaying ? '❚❚' : '▶'} size={64} primary label={isPlaying ? 'Pause' : 'Play'} onPress={() => { isPlaying ? player.pause() : player.play(); poke(); }} />
+                <Round glyph="↻" size={48} label="Forward 30 seconds" onPress={() => skip(30)} />
+                <Round glyph="»" size={44} label="Forward 5 minutes" onPress={() => skip(300)} />
+                <View style={{ flex: 1 }} />
+                <Chip label="Subtitles" onPress={() => { if (subs.availableSubtitleTracks.length) setSheet('subs'); }} style={subs.availableSubtitleTracks.length === 0 ? { opacity: 0.35 } : undefined} />
               </View>
             </View>
           </>
@@ -125,6 +138,17 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
           <Pressable style={st.sheetBg} onPress={() => setSheet(null)}>
             <View style={st.sheet}>
               <ScrollView contentContainerStyle={{ gap: 8 }}>
+                {sheet === 'screen' && <>
+                  <Text style={st.sheetTitle}>Scenes</Text>
+                  <View style={ui.row}>
+                    {allScenes(prefs).map((sc, i) => <Chip key={sc.id} label={`${sc.glyph} ${sc.name}`} on={prefs.sceneId === sc.id} color={SCENE_COLORS[i % SCENE_COLORS.length]} onPress={() => applyScene(sc)} />)}
+                  </View>
+                  <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
+                    onChange={v => setPrefs({ screenScale: v })} />
+                </>}
+                {sheet === 'layout' && <Text style={st.sheetTitle}>3D format</Text>}
+                {sheet === 'audio' && <Text style={st.sheetTitle}>Voice track</Text>}
+                {sheet === 'subs' && <Text style={st.sheetTitle}>Subtitles</Text>}
                 {sheet === 'layout' && LAYOUTS.map(([k, n]) => <Btn key={k} label={k === 'auto' ? `Auto (${layoutName(item.detected)})` : n} on={item.layout === k} onPress={() => setLayout(k)} />)}
                 {sheet === 'audio' && audio.availableAudioTracks.map((t, i) => (
                   <Btn key={i} label={t.label || t.language || `Track ${i + 1}`} on={player.audioTrack?.id === t.id && player.audioTrack?.label === t.label}
@@ -153,7 +177,7 @@ export function Seek({ position, duration, onSeek }: { position: number; duratio
   return (
     <View style={{ marginBottom: 8 }}>
       <Pressable onLayout={e => setW(e.nativeEvent.layout.width)} onPress={e => duration > 0 && onSeek((e.nativeEvent.locationX / w) * duration)} style={st.bar}>
-        <View style={[st.fill, { width: `${pct * 100}%` }]} />
+        <View style={st.rail}><View style={[st.fill, { width: `${pct * 100}%` }]} /></View>
       </Pressable>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={st.time}>{fmt(position)}</Text>
@@ -166,12 +190,16 @@ export function Seek({ position, duration, onSeek }: { position: number; duratio
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   top: { position: 'absolute', top: 10, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, color: C.text, fontSize: 16, fontWeight: '600' },
-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(11,13,18,0.75)', paddingTop: 10 },
-  bar: { height: 22, justifyContent: 'center', backgroundColor: 'transparent' },
+  title: { color: C.text, fontSize: 17, fontWeight: '700' },
+  sub: { color: C.dim, fontSize: 12, marginTop: 1 },
+  transport: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  sheetTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginBottom: 4 },
+  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', paddingTop: 12 },
+  bar: { height: 22, justifyContent: 'center' },
+  rail: { height: 4, backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, backgroundColor: C.accent, borderRadius: 2 },
   time: { color: C.dim, fontSize: 12, fontVariant: ['tabular-nums'] },
-  notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(21,25,36,0.9)', padding: 10, borderRadius: 10 },
+  notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
   sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { backgroundColor: C.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, width: '60%', maxHeight: '80%' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, width: '64%', maxHeight: '85%' },
 });

@@ -23,6 +23,7 @@ export type LocalVideo = {
   lastPlayed?: number;
   audioTrack?: string; // track id or label
   subtitleTrack?: string;
+  favourite?: boolean;
 };
 
 const KEY = 'library.v1';
@@ -96,6 +97,14 @@ export function update(id: string, patch: Partial<LocalVideo>) {
   items = items.map(i => (i.id === id ? { ...i, ...patch } : i));
   emit(); persist();
 }
+
+export function toggleFavourite(id: string) {
+  update(id, { favourite: !find(id)?.favourite });
+}
+
+/** Started but not finished, most recent first. */
+export const keepWatching = (list: LocalVideo[]) =>
+  list.filter(v => v.resume > 0).sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0));
 
 export function find(id: string) { return items.find(i => i.id === id); }
 

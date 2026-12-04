@@ -113,3 +113,5 @@ export const thumbUrl = (id: string) => {
   const p = snap.pairing;
   return p ? `http://${p.host}:${p.port}/api/thumb?id=${encodeURIComponent(id)}&pin=${p.pin}` : undefined;
 };
+
+export const snapshot = () => snap;
