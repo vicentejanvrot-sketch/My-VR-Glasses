@@ -1,0 +1,152 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Haptics from 'expo-haptics';
+import React, { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Btn, Card, Section, Stepper, s as ui, T } from '../components/ui';
+import { connect, disconnect, parsePairing, send, thumbUrl, useRemote } from '../remote/client';
+import { LAYOUTS, layoutName } from '../stereo';
+import { C, fmt } from '../theme';
+import { Seek } from './PlayerScreen';
+
+/** Control the Windows app: pair by scanning its QR code, then play, skip, change 3D, scenes, tracks. */
+export default function RemoteScreen() {
+  const r = useRemote();
+  if (r.status === 'off' || !r.pairing) return <Pair />;
+  return <Controls />;
+}
+
+function Pair() {
+  const [perm, requestPerm] = useCameraPermissions();
+  const [scanning, setScanning] = useState(false);
+  const [address, setAddress] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const use = (text: string, p?: string) => {
+    const pairing = parsePairing(text, p);
+    if (!pairing) { setError('That doesn’t look like the code from the PC app. Use the QR code on its Phone remote page.'); return; }
+    setScanning(false);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    connect(pairing);
+  };
+
+  return (
+    <ScrollView contentContainerStyle={st.page}>
+      <T style={st.h1}>Control your PC</T>
+      <T dim>Open My VR Glasses on the PC, go to Phone remote, and scan the code. The phone and the PC must be on the same Wi-Fi.</T>
+      {scanning ? (
+        <View style={st.camera}>
+          <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={e => use(e.data)} />
+        </View>
+      ) : (
+        <Btn on label="Scan the QR code" style={{ marginTop: 16 }} onPress={async () => {
+          if (!perm?.granted) { const p = await requestPerm(); if (!p.granted) { setError('Allow the camera in Settings to scan, or type the address below.'); return; } }
+          setError(null); setScanning(true);
+        }} />
+      )}
+      <Section title="Or type it" />
+      <Card>
+        <Text style={ui.label}>PC address (shown under the QR code)</Text>
+        <TextInput style={st.input} value={address} onChangeText={setAddress} placeholder="192.168.1.20:48650" placeholderTextColor={C.dim}
+          autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+        <Text style={[ui.label, { marginTop: 12 }]}>PIN</Text>
+        <TextInput style={st.input} value={pin} onChangeText={setPin} placeholder="6 digits" placeholderTextColor={C.dim} keyboardType="number-pad" maxLength={6} />
+        <Btn label="Connect" style={{ marginTop: 12 }} onPress={() => use(address, pin)} />
+      </Card>
+      {error && <T style={{ color: C.warn, marginTop: 12 }}>{error}</T>}
+    </ScrollView>
+  );
+}
+
+function Controls() {
+  const r = useRemote();
+  const s = r.state;
+  return (
+    <ScrollView contentContainerStyle={st.page}>
+      <View style={[ui.row, { justifyContent: 'space-between' }]}>
+        <T style={st.h1}>{r.pcName ?? r.pairing?.host}</T>
+        <Btn label="Disconnect" onPress={() => disconnect(true)} />
+      </View>
+      <T dim>{r.status === 'connected' ? (s?.glassesConnected ? `Glasses: ${s.glassesName} · ${s.outputStereo ? '3D mode' : '2D mode'}` : 'Glasses not found on the PC') : r.error ?? 'Connecting…'}</T>
+
+      <Card>
+        <T style={{ fontWeight: '600', fontSize: 17 }} numberOfLines={1}>{s?.open ? s.title : 'Nothing playing'}</T>
+        <Seek position={s?.position ?? 0} duration={s?.duration ?? 0} onSeek={t => send({ cmd: 'seekTo', value: t })} />
+        <View style={[ui.row, { justifyContent: 'center' }]}>
+          <Btn big label="−5m" onPress={() => send({ cmd: 'seekBy', value: -300 })} />
+          <Btn big label="−30" onPress={() => send({ cmd: 'seekBy', value: -30 })} />
+          <Btn big on label={s?.playing ? '❚❚' : '▶'} onPress={() => { void Haptics.selectionAsync(); send({ cmd: 'toggle' }); }} />
+          <Btn big label="+30" onPress={() => send({ cmd: 'seekBy', value: 30 })} />
+          <Btn big label="+5m" onPress={() => send({ cmd: 'seekBy', value: 300 })} />
+        </View>
+        <View style={[ui.row, { marginTop: 10 }]}>
+          <Btn label="Bring screen back" onPress={() => send({ cmd: 'recenter' })} />
+          <Btn label="Stop" onPress={() => send({ cmd: 'stop' })} />
+        </View>
+        {s?.notice ? <T style={{ color: C.warn, marginTop: 8, fontSize: 13 }}>{s.notice}</T> : null}
+      </Card>
+
+      {s?.open && <>
+        <Section title="3D" />
+        <Card>
+          <View style={ui.row}>
+            {LAYOUTS.map(([k, n]) => <Btn key={k} label={n} on={(s.layoutOverride ?? 'auto') === k} onPress={() => send({ cmd: 'layout', text: k })} />)}
+          </View>
+          <Stepper label="Depth (closer − / + further)" value={s.depth} display={(s.depth > 0 ? '+' : '') + s.depth.toFixed(2)} step={0.25} min={-5} max={5}
+            onChange={v => send({ cmd: 'depth', value: v })} />
+          <Stepper label="Screen size" value={s.screenScale} display={`${Math.round(s.screenScale * 100)}%`} step={0.05} min={0.3} max={1}
+            onChange={v => send({ cmd: 'screenScale', value: v })} />
+        </Card>
+
+        <Section title="Sound and subtitles" />
+        <Card>
+          {s.audioTracks.length > 1 && <>
+            <Text style={ui.label}>Audio</Text>
+            <View style={ui.row}>{s.audioTracks.map((t, i) => <Btn key={i} label={t} on={s.audioTrack === i} onPress={() => send({ cmd: 'audio', index: i })} />)}</View>
+          </>}
+          <Text style={[ui.label, { marginTop: 10 }]}>Subtitles</Text>
+          <View style={ui.row}>
+            <Btn label="Off" on={s.subtitleTrack < 0} onPress={() => send({ cmd: 'subtitle', index: -1 })} />
+            {s.subtitleTracks.map((t, i) => <Btn key={i} label={t} on={s.subtitleTrack === i} onPress={() => send({ cmd: 'subtitle', index: i })} />)}
+          </View>
+          <Stepper label="Subtitle size" value={s.subtitleScale} display={`${Math.round(s.subtitleScale * 100)}%`} step={0.1} min={0.5} max={2.5}
+            onChange={v => send({ cmd: 'subtitleScale', value: v })} />
+          <Stepper label="Volume" value={s.volume} display={`${Math.round(s.volume * 100)}%`} step={0.05} min={0} max={1}
+            onChange={v => send({ cmd: 'volume', value: v })} />
+        </Card>
+      </>}
+
+      <Section title="Scenes" />
+      <View style={[ui.row, { marginTop: 8 }]}>
+        {r.scenes.map(sc => <Btn key={sc.id} label={sc.name} on={s?.sceneId === sc.id} onPress={() => send({ cmd: 'scene', text: sc.id })} />)}
+      </View>
+
+      <Section title="On the PC" />
+      <View style={st.grid}>
+        {r.library.length === 0 && <T dim>No videos on the PC yet.</T>}
+        {r.library.map(v => (
+          <Pressable key={v.id} style={st.item} onPress={() => send({ cmd: 'open', id: v.id })}>
+            {v.hasThumb ? <Image source={{ uri: thumbUrl(v.id) }} style={st.thumb} /> : <View style={[st.thumb, { backgroundColor: C.line }]} />}
+            {v.duration > 0 && v.resume > 0 && <View style={[st.progress, { width: `${(v.resume / v.duration) * 100}%` }]} />}
+            <Text style={st.itemTitle} numberOfLines={1}>{v.title}</Text>
+            <Text style={st.itemMeta}>{layoutName(v.layout)}{v.duration ? ` · ${fmt(v.duration)}` : ''}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+const st = StyleSheet.create({
+  page: { padding: 16, paddingBottom: 40 },
+  h1: { fontSize: 24, fontWeight: '700', marginBottom: 4 },
+  camera: { height: 320, borderRadius: 16, overflow: 'hidden', marginTop: 16 },
+  input: { backgroundColor: '#1e2433', color: C.text, borderRadius: 10, padding: 12, fontSize: 17, borderColor: C.line, borderWidth: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  item: { width: '48%', backgroundColor: C.card, borderRadius: 14, overflow: 'hidden', borderColor: C.line, borderWidth: 1 },
+  thumb: { width: '100%', aspectRatio: 16 / 9 },
+  progress: { height: 3, backgroundColor: C.accent },
+  itemTitle: { color: C.text, fontSize: 14, paddingHorizontal: 10, paddingTop: 8 },
+  itemMeta: { color: C.dim, fontSize: 12, paddingHorizontal: 10, paddingBottom: 8 },
+});

@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "My VR Glasses",
+    "slug": "my-vr-glasses",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b0d12",
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#0b0d12" },
+    "runtimeVersion": { "policy": "appVersion" },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vicentejanvrot.myvrglasses",
+      "infoPlist": {
+        "NSCameraUsageDescription": "The camera scans the QR code shown by My VR Glasses on your PC to pair the remote.",
+        "NSLocalNetworkUsageDescription": "My VR Glasses connects to the app on your PC over your Wi-Fi to control playback.",
+        "NSPhotoLibraryUsageDescription": "Pick videos from Photos to add them to your library.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "UIBackgroundModes": ["audio"],
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true, "NSAllowsArbitraryLoadsForMedia": true }
+      }
+    },
+    "web": { "favicon": "./assets/favicon.png" },
+    "plugins": [
+      ["expo-video", { "supportsBackgroundPlayback": true, "supportsPictureInPicture": true }],
+      ["expo-camera", { "cameraPermission": "The camera scans the QR code shown by My VR Glasses on your PC to pair the remote.", "recordAudioAndroid": false }],
+      ["expo-image-picker", { "photosPermission": "Pick videos from Photos to add them to your library." }],
+      "expo-screen-orientation"
+    ]
+  }
+}

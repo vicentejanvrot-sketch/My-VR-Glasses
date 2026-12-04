@@ -1,0 +1,33 @@
+name: EAS Update
+
+# Every push to main sends the new JavaScript to phones that already have a TestFlight build
+# (same runtime version). Needs the EXPO_TOKEN repository secret; without it the publish steps are skipped.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Skip publish (no EXPO_TOKEN secret yet)
+        if: env.EXPO_TOKEN == ''
+        run: echo "Add the EXPO_TOKEN repository secret to publish updates."
+      - uses: expo/expo-github-action@v8
+        if: env.EXPO_TOKEN != ''
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Publish update
+        if: env.EXPO_TOKEN != ''
+        run: eas update --channel production --message "${{ github.event.head_commit.message || 'Manual update' }}" --non-interactive
