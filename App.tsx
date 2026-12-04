@@ -44,7 +44,7 @@ function Shell() {
       <View style={{ flex: 1 }}>
         {tab === 'video' && <LibraryScreen />}
         {tab === 'pc' && <RemoteScreen />}
-        {tab === 'glasses' && <GlassesScreen />}
+        {tab === 'glasses' && <GlassesScreen onOpenRemote={() => setTab('pc')} />}
         {tab === 'settings' && <SettingsScreen />}
       </View>
 
