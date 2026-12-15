@@ -31,13 +31,19 @@ export function detail(s: Scene) {
   return parts.join(' · ');
 }
 
-// Side View: the picture shrinks into one corner so you can see the room around it.
-// The Luma Ultra has no Side Mode of its own (only the Beast does), so the player draws it.
-export type Corner = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
-export const CORNERS: [Corner, string][] = [
-  ['topLeft', 'Top left'], ['topRight', 'Top right'], ['bottomLeft', 'Bottom left'], ['bottomRight', 'Bottom right'],
+// Side View: the picture shrinks to one of eight spots around the edge so you can see the room.
+// The middle is the main view. The Luma Ultra has no Side Mode of its own (only the Beast does),
+// so the player draws it.
+export type SidePosition = 'topLeft' | 'top' | 'topRight' | 'left' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight';
+export const SIDE_POSITIONS: [SidePosition, string][] = [
+  ['topLeft', 'Top left'], ['top', 'Top middle'], ['topRight', 'Top right'],
+  ['left', 'Middle left'], ['right', 'Middle right'],
+  ['bottomLeft', 'Bottom left'], ['bottom', 'Bottom middle'], ['bottomRight', 'Bottom right'],
 ];
-export const cornerName = (c: Corner) => CORNERS.find(x => x[0] === c)?.[1] ?? c;
+export const positionName = (p: SidePosition) => SIDE_POSITIONS.find(x => x[0] === p)?.[1] ?? p;
+const isPosition = (v: unknown): v is SidePosition => SIDE_POSITIONS.some(x => x[0] === v);
+/** Positions on the right edge, where the player's Screen panel would cover the picture. */
+export const onRightEdge = (p: SidePosition) => p === 'topRight' || p === 'right' || p === 'bottomRight';
 /** Side View picture height as a share of the view. */
 export const SIDE = { min: 0.25, max: 0.6, step: 0.05, default: 0.4 };
 
@@ -47,8 +53,8 @@ export type Prefs = {
   screenScale: number;   // picture size on the phone, 0.5 to 1
   depth: number;         // sent to the PC; the phone shows side-by-side as is
   eyeView: 'both' | 'left';
-  sideView: boolean;     // Side View on or off
-  sideCorner: Corner;    // the corner it uses, kept while Side View is off
+  sideView: boolean;     // Side View on, or the main view in the middle
+  sidePosition: SidePosition; // where Side View puts the picture, kept while it is off
   sideScale: number;     // Side View size, SIDE.min to SIDE.max
   custom: Scene[];
 };
@@ -56,12 +62,22 @@ export type Prefs = {
 const KEY = 'prefs.v1';
 let prefs: Prefs = {
   sceneId: 'cinema', screenScale: 1, depth: 0, eyeView: 'both',
-  sideView: false, sideCorner: 'bottomRight', sideScale: SIDE.default, custom: [],
+  sideView: false, sidePosition: 'bottomRight', sideScale: SIDE.default, custom: [],
 };
 const listeners = new Set<() => void>();
 const emit = () => { prefs = { ...prefs }; listeners.forEach(l => l()); void save(KEY, prefs); };
 
-export async function initPrefs() { prefs = await load<Prefs>(KEY, prefs); listeners.forEach(l => l()); }
+export async function initPrefs() {
+  const saved = await load<Prefs & { sideCorner?: string }>(KEY, prefs);
+  // The first Side View build saved a corner as sideCorner; keep the user's pick.
+  if (saved.sideCorner !== undefined) {
+    if (isPosition(saved.sideCorner)) saved.sidePosition = saved.sideCorner;
+    delete saved.sideCorner;
+  }
+  if (!isPosition(saved.sidePosition)) saved.sidePosition = 'bottomRight';
+  prefs = saved;
+  listeners.forEach(l => l());
+}
 export const usePrefs = () => useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb); }, () => prefs);
 export const getPrefs = () => prefs;
 export const allScenes = (p: Prefs) => [...PRESETS, ...p.custom];
@@ -100,21 +116,31 @@ export function deleteCustom(id: string) {
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%` as DimensionValue;
 
+// Side View keeps clear of the outer edge, where the glasses' picture is least sharp.
+const EDGE_X = 0.05;
+const EDGE_Y = 0.07;
+
 /**
- * Where the picture sits inside the player (or a preview of it): centred at the screen size,
- * or a 16:9 box in the chosen corner for Side View. The box keeps clear of the outer edge,
- * where the glasses' picture is least sharp.
+ * Where the picture sits inside the player (or a preview of it). `wrap` fills the view and lines
+ * the picture up; `box` is the picture. Main view: centred at the screen size. Side View: a 16:9
+ * box at the chosen spot. Always the same two views, so the video never reloads when this changes.
  */
-export function pictureBox(p: Pick<Prefs, 'screenScale' | 'sideView' | 'sideCorner' | 'sideScale'>): ViewStyle {
+export function pictureLayout(p: Pick<Prefs, 'screenScale' | 'sideView' | 'sidePosition' | 'sideScale'>): { wrap: ViewStyle; box: ViewStyle } {
   if (!p.sideView) {
-    const s = p.screenScale;
-    return { position: 'absolute', left: pct((1 - s) / 2), top: pct((1 - s) / 2), width: pct(s), height: pct(s) };
+    return {
+      wrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+      box: { width: pct(p.screenScale), height: pct(p.screenScale) },
+    };
   }
-  const left = p.sideCorner === 'topLeft' || p.sideCorner === 'bottomLeft';
-  const top = p.sideCorner === 'topLeft' || p.sideCorner === 'topRight';
+  const pos = p.sidePosition;
+  const vertical = pos.startsWith('top') ? 'flex-start' : pos.startsWith('bottom') ? 'flex-end' : 'center';
+  const horizontal = pos === 'topLeft' || pos === 'left' || pos === 'bottomLeft' ? 'flex-start' : onRightEdge(pos) ? 'flex-end' : 'center';
   return {
-    position: 'absolute', height: pct(p.sideScale), aspectRatio: 16 / 9,
-    ...(left ? { left: '5%' } : { right: '5%' }),
-    ...(top ? { top: '7%' } : { bottom: '7%' }),
+    wrap: {
+      position: 'absolute', left: pct(EDGE_X), right: pct(EDGE_X), top: pct(EDGE_Y), bottom: pct(EDGE_Y),
+      justifyContent: vertical, alignItems: horizontal,
+    },
+    // The wrap is shorter than the view, so scale the height back to a share of the whole view.
+    box: { height: pct(p.sideScale / (1 - 2 * EDGE_Y)), aspectRatio: 16 / 9 },
   };
 }

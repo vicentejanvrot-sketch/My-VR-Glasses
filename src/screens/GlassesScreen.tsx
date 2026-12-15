@@ -2,9 +2,10 @@ import React, { useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { keepWatching, sorted, useLibrary } from '../library';
 import { play } from '../playback';
-import { Btn, Chip, Group, Header, ListRow, Section, Segmented, Stepper, T } from '../components/ui';
+import SidePicker from '../components/SidePicker';
+import { Chip, Group, Header, ListRow, Section, Segmented, Stepper, T } from '../components/ui';
 import { Placement, SCREEN, send, useRemote } from '../remote/client';
-import { allScenes, applyScene, Corner, cornerName, CORNERS, deleteCustom, detail, pictureBox, saveCustom, Scene, setPrefs, SIDE, usePrefs } from '../scenes';
+import { allScenes, applyScene, deleteCustom, detail, pictureLayout, positionName, saveCustom, Scene, setPrefs, SIDE, usePrefs } from '../scenes';
 import { LAYOUTS } from '../stereo';
 import { BOTTOM, C, SCENE_COLORS } from '../theme';
 
@@ -147,7 +148,7 @@ export default function GlassesScreen() {
               'Open a video from Video. The player turns sideways and fills the screen.',
               'For 3D (side-by-side) videos, hold R1 on the glasses to switch them to 3D.',
               'If the glasses stay in 2D, pick 2D view above so you see one clean picture.',
-              'For Side View, tap Side View at the top of the player, or turn it on above.',
+              'For Side View, pick a spot above, or tap Side View at the top of the player.',
             ].map((t, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 10, padding: 14 }}>
                 <Text style={{ color: C.accent, fontWeight: '700', width: 16 }}>{i + 1}</Text>
@@ -294,42 +295,23 @@ export default function GlassesScreen() {
   );
 }
 
-/** Side View for the iPhone player: on or off, which corner, and how big. */
+/** Side View for the iPhone player: which spot (or the main view), and how big. */
 function SideView({ done }: { done: (what: string) => void }) {
   const prefs = usePrefs();
   const side = prefs.sideView;
   return (
     <Group>
-      <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
-        <Segmented labels={['Off', 'On']} value={side ? 1 : 0}
-          onChange={i => { setPrefs({ sideView: i === 1 }); done(i === 1 ? `Side View, ${cornerName(prefs.sideCorner).toLowerCase()}` : 'Side View off'); }} />
-        <CornerPicker value={prefs.sideCorner} on={side}
-          onPick={k => { setPrefs({ sideView: true, sideCorner: k }); done(`Side View, ${cornerName(k).toLowerCase()}`); }} />
+      <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 12 }}>
+        <SidePicker value={prefs.sidePosition} on={side}
+          onPick={k => { setPrefs({ sideView: true, sidePosition: k }); done(`Side View, ${positionName(k).toLowerCase()}`); }}
+          onMain={() => { setPrefs({ sideView: false }); done('Main view'); }} />
         <T dim style={{ fontSize: 12, marginTop: 8, lineHeight: 17 }}>
-          A smaller picture in one corner, so you can see the room around it. Tap a corner to use it. 3D videos show in 2D, so keep the glasses in 2D.
+          Tap where you want a smaller picture, so you can see the room around it. Main puts it back in the centre. 3D videos show in 2D in Side View, so keep the glasses in 2D.
         </T>
       </View>
       <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}
         onChange={v => { setPrefs({ sideScale: v, sideView: true }); done(`Side View size ${Math.round(v * 100)}%`); }} />
     </Group>
-  );
-}
-
-/** A small picture of the view with one tappable box per corner. */
-function CornerPicker({ value, on, onPick }: { value: Corner; on: boolean; onPick: (c: Corner) => void }) {
-  return (
-    <View style={st.picker}>
-      {CORNERS.map(([k, n]) => {
-        const sel = on && value === k;
-        return (
-          <Pressable key={k} accessibilityRole="button" accessibilityLabel={n} accessibilityState={{ selected: sel }} onPress={() => onPick(k)}
-            style={({ pressed }) => [pictureBox({ screenScale: 1, sideView: true, sideCorner: k, sideScale: 0.34 }), st.corner,
-              sel ? st.cornerOn : st.cornerOff, pressed && { opacity: 0.7 }]}>
-            <Text style={{ color: sel ? C.onAccent : C.dim, fontSize: 12, fontWeight: '600' }}>{n}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -343,25 +325,23 @@ function Preview() {
   const v = keepWatching(lib)[0] ?? sorted(lib)[0];
   const side = prefs.sideView;
   const sbs = prefs.eyeView === 'both' && !side;
-  const pct = `${prefs.screenScale * 100}%` as const;
+  const layout = pictureLayout(prefs);
   const pic = (key: string) => v?.thumb
     ? <Image key={key} source={{ uri: v.thumb }} style={{ flex: 1 }} resizeMode="cover" />
     : <View key={key} style={{ flex: 1, backgroundColor: '#3A3A3C', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.dim }}>▶</Text></View>;
   return (
     <View style={{ marginTop: 12 }}>
       <View style={st.stage}>
-        {side ? (
-          <View style={[pictureBox(prefs), { flexDirection: 'row', borderRadius: 4, overflow: 'hidden' }]}>{pic('one')}</View>
-        ) : (
-          <View style={{ width: pct, height: pct, flexDirection: 'row', gap: sbs ? 2 : 0 }}>
+        <View style={layout.wrap}>
+          <View style={[layout.box, { flexDirection: 'row', gap: sbs ? 2 : 0, borderRadius: side ? 4 : 0, overflow: 'hidden' }]}>
             {sbs ? [pic('l'), pic('r')] : pic('one')}
           </View>
-        )}
+        </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
         <T dim style={{ fontSize: 12, flex: 1 }}>
           {side
-            ? `Preview: Side View, ${cornerName(prefs.sideCorner).toLowerCase()}, ${Math.round(prefs.sideScale * 100)}%`
+            ? `Preview: Side View, ${positionName(prefs.sidePosition).toLowerCase()}, ${Math.round(prefs.sideScale * 100)}%`
             : `Preview: ${Math.round(prefs.screenScale * 100)}% screen · ${sbs ? '3D view, one picture per eye' : '2D view'}`}
         </T>
         {v && <Chip label="▶ Play on the glasses" on onPress={() => play(v)} />}
@@ -399,10 +379,6 @@ const st = StyleSheet.create({
   custom: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A', alignItems: 'center', justifyContent: 'center' },
   label: { color: C.dim, fontSize: 13 },
   stage: { aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 14, borderWidth: 1, borderColor: '#3A3A3C', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  picker: { aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 12, borderWidth: 1, borderColor: '#3A3A3C', marginTop: 12, overflow: 'hidden' },
-  corner: { alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  cornerOn: { backgroundColor: C.accent },
-  cornerOff: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 12, marginTop: 10, borderWidth: 1 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: 200, backgroundColor: 'rgba(44,44,46,0.97)', borderRadius: 14, padding: 12 },
 });

@@ -5,9 +5,10 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import SidePicker from '../components/SidePicker';
 import { Btn, Chip, Round, Stepper, s as ui } from '../components/ui';
 import { effectiveLayout, find, LocalVideo, savePosition, toggleFavourite, update, useLibrary } from '../library';
-import { allScenes, applyScene, cornerName, CORNERS, pictureBox, setPrefs, SIDE, usePrefs } from '../scenes';
+import { allScenes, applyScene, onRightEdge, pictureLayout, positionName, setPrefs, SIDE, usePrefs } from '../scenes';
 import { is3D, Layout, LAYOUTS, layoutName } from '../stereo';
 import { C, fmt, SCENE_COLORS } from '../theme';
 
@@ -15,7 +16,8 @@ import { C, fmt, SCENE_COLORS } from '../theme';
  * Full-screen player on the phone. With the glasses plugged in, iOS mirrors this screen to them.
  * Side-by-side files are shown as they are, so the glasses' own 3D mode splits them per eye;
  * "2D view" crops to the left eye for when the glasses are in 2D mode.
- * Side View shrinks the picture into one corner and shows 3D files in 2D, like the Beast's Side Mode.
+ * Side View moves a smaller picture to one of eight spots around the edge and shows 3D files in 2D,
+ * like the Beast's Side Mode.
  * It is drawn as a full-screen layer over the app, not a Modal: a landscape Modal on iOS can keep
  * its portrait touch area, which left the buttons on the right side dead.
  */
@@ -101,10 +103,10 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
   const skip = (sec: number) => { player.seekBy(sec); poke(); };
   const setLayout = (l: Layout) => { update(item.id, { layout: l }); setSheet(null); };
   // The Screen panel sits on the side away from the picture, with no dimming, so changes show live.
-  const panelOnLeft = side && (prefs.sideCorner === 'topRight' || prefs.sideCorner === 'bottomRight');
+  const panelOnLeft = side && onRightEdge(prefs.sidePosition);
   const toggleSide = () => {
     setPrefs({ sideView: !side });
-    flash(side ? 'Side View off' : `Side View, ${cornerName(prefs.sideCorner).toLowerCase()}`);
+    flash(side ? 'Main view' : `Side View, ${positionName(prefs.sidePosition).toLowerCase()}`);
     poke();
   };
 
@@ -115,12 +117,15 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
       : { position: 'absolute' as const, left: 0, top: 0, width: '200%' as const, height: '100%' as const };
 
   const duration = player.duration || item.duration;
+  const pic = pictureLayout(prefs);
   return (
     <View style={st.root}>
         <StatusBar hidden />
         {/* One box for both modes, so the video keeps playing without a reload when Side View changes. */}
-        <View style={[pictureBox(prefs), { overflow: 'hidden' }]}>
-          <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
+        <View style={pic.wrap} pointerEvents="none">
+          <View style={[pic.box, { overflow: 'hidden' }]}>
+            <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
+          </View>
         </View>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (chrome ? setChrome(false) : poke())} />
 
@@ -173,11 +178,9 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
                   <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
                     onChange={v => setPrefs({ screenScale: v, sideView: false })} />
                   <Text style={[st.sheetTitle, { marginTop: 8 }]}>Side View</Text>
-                  <Text style={st.sheetNote}>A smaller picture in one corner, so you can see around it. 3D videos show in 2D.</Text>
-                  <View style={ui.row}>
-                    <Chip label="Off" on={!side} onPress={() => setPrefs({ sideView: false })} />
-                    {CORNERS.map(([k, n]) => <Chip key={k} label={n} on={side && prefs.sideCorner === k} onPress={() => setPrefs({ sideView: true, sideCorner: k })} />)}
-                  </View>
+                  <Text style={st.sheetNote}>Tap where you want the picture. Main puts it back in the centre. 3D videos show in 2D.</Text>
+                  <SidePicker value={prefs.sidePosition} on={side}
+                    onPick={k => setPrefs({ sideView: true, sidePosition: k })} onMain={() => setPrefs({ sideView: false })} />
                   <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}
                     onChange={v => setPrefs({ sideScale: v, sideView: true })} />
                 </>}
@@ -237,5 +240,5 @@ const st = StyleSheet.create({
   notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
   sheetBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, width: '64%', maxHeight: '85%' },
-  panel: { position: 'absolute', top: 10, bottom: 10, width: '44%', backgroundColor: 'rgba(28,28,30,0.96)', borderRadius: 18, padding: 14 },
+  panel: { position: 'absolute', top: 10, bottom: 10, width: '40%', backgroundColor: 'rgba(28,28,30,0.96)', borderRadius: 18, padding: 14 },
 });
