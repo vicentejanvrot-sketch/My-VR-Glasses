@@ -13,7 +13,22 @@ export type PcState = {
   subtitleScale: number; subtitleBacking: boolean; outputStereo: boolean; glassesConnected: boolean;
   glassesName?: string; glassesControl: boolean;
   glassesBrightness?: number | null; glassesDimming?: number | null; glassesStereo?: boolean | null; sceneId?: string; notice?: string;
+  // Protocol 2 (PC app with VITURE support). Missing on older PC apps, so every use has a fallback.
+  screenSizeInches?: number; screenDistanceMetres?: number; ipdMm?: number;
+  placement?: Placement; stabiliser?: boolean; headTracking?: '6dof' | '3dof' | 'none';
+  appDrawnScreen?: boolean; autoSideBySide?: boolean; testPattern?: boolean;
+  glassesModel?: string | null; glassesNote?: string | null;
+  glassesVolume?: number | null; glassesRefreshHz?: number | null;
+  glassesBrightnessMax?: number; glassesDimmingMax?: number; glassesVolumeMax?: number; glassesRefreshRates?: number[];
 };
+export type Placement = 'fixed' | 'anchor' | 'follow';
+
+/** Floating screen limits, the same as the PC app's (protocol/remote-protocol.md). */
+export const SCREEN = {
+  size: { min: 40, max: 200, step: 5 },
+  distance: { min: 1, max: 10, step: 0.25 },
+  ipd: { min: 54, max: 74, step: 0.5, opticsMin: 58, opticsMax: 70 },
+} as const;
 export type Pairing = { host: string; port: number; pin: string; name?: string };
 export type Command = { cmd: string; id?: string; text?: string; value?: number; index?: number; flag?: boolean };
 

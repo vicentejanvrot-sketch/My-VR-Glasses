@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn, Card, Chip, Header, Round, Section, Stepper, s as ui, T } from '../components/ui';
-import { connect, disconnect, parsePairing, send, thumbUrl, useRemote } from '../remote/client';
+import { connect, disconnect, parsePairing, SCREEN, send, thumbUrl, useRemote } from '../remote/client';
 import { LAYOUTS, layoutName } from '../stereo';
 import { BOTTOM, C, fmt, SCENE_COLORS } from '../theme';
 import { Seek } from './PlayerScreen';
@@ -86,6 +86,8 @@ function Controls() {
         {s?.notice ? <T style={{ color: C.warn, marginTop: 8, fontSize: 13 }}>{s.notice}</T> : null}
       </Card>
 
+      {s && <ScreenCard />}
+
       {s?.open && <>
         <Section title="3D" />
         <Card>
@@ -94,8 +96,6 @@ function Controls() {
           </View>
           <Stepper label="Depth (closer − / + further)" value={s.depth} display={(s.depth > 0 ? '+' : '') + s.depth.toFixed(2)} step={0.25} min={-5} max={5}
             onChange={v => send({ cmd: 'depth', value: v })} />
-          <Stepper label="Screen size" value={s.screenScale} display={`${Math.round(s.screenScale * 100)}%`} step={0.05} min={0.3} max={1}
-            onChange={v => send({ cmd: 'screenScale', value: v })} />
         </Card>
 
         <Section title="Sound and subtitles" />
@@ -134,6 +134,38 @@ function Controls() {
         ))}
       </View>
     </ScrollView>
+  );
+}
+
+/** Size, distance and IPD of the floating screen. Older PC apps only know the size as a share of the view. */
+function ScreenCard() {
+  const s = useRemote().state!;
+  const size = s.screenSizeInches;
+  return (
+    <>
+      <Section title="Screen" />
+      <Card>
+        {size == null ? (
+          <Stepper label="Screen size" value={s.screenScale} display={`${Math.round(s.screenScale * 100)}%`} step={0.05} min={0.3} max={1}
+            onChange={v => send({ cmd: 'screenScale', value: v })} />
+        ) : <>
+          <Stepper label="Screen size" value={size} display={`${Math.round(size)}″`} step={SCREEN.size.step} min={SCREEN.size.min} max={SCREEN.size.max}
+            onChange={v => send({ cmd: 'screenSize', value: v })} />
+          <Stepper label="Distance" value={s.screenDistanceMetres ?? 4} display={`${(s.screenDistanceMetres ?? 4).toFixed(2)} m`} step={SCREEN.distance.step}
+            min={SCREEN.distance.min} max={SCREEN.distance.max} onChange={v => send({ cmd: 'distance', value: v })} />
+          <Stepper label="IPD" value={s.ipdMm ?? 63} display={`${(s.ipdMm ?? 63).toFixed(1)} mm`} step={SCREEN.ipd.step}
+            min={SCREEN.ipd.min} max={SCREEN.ipd.max} onChange={v => send({ cmd: 'ipd', value: v })} />
+          <View style={[ui.row, { marginTop: 10 }]}>
+            {(['fixed', 'anchor', 'follow'] as const).map(p => (
+              <Chip key={p} label={p[0].toUpperCase() + p.slice(1)} on={s.placement === p} onPress={() => send({ cmd: 'placement', text: p })}
+                style={{ backgroundColor: s.placement === p ? C.accent : C.raised }} />
+            ))}
+            <Chip label="Test pattern" on={!!s.testPattern} onPress={() => send({ cmd: 'testPattern', flag: !s.testPattern })}
+              style={{ backgroundColor: s.testPattern ? C.accent : C.raised }} />
+          </View>
+        </>}
+      </Card>
+    </>
   );
 }
 
