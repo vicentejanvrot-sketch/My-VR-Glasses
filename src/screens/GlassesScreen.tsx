@@ -3,7 +3,7 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { keepWatching, sorted, useLibrary } from '../library';
 import { play } from '../playback';
 import { Btn, Chip, Group, Header, ListRow, Section, Segmented, Stepper, T } from '../components/ui';
-import { send, useRemote } from '../remote/client';
+import { Placement, SCREEN, send, useRemote } from '../remote/client';
 import { allScenes, applyScene, deleteCustom, detail, saveCustom, Scene, setPrefs, usePrefs } from '../scenes';
 import { LAYOUTS } from '../stereo';
 import { BOTTOM, C, SCENE_COLORS } from '../theme';
@@ -45,7 +45,7 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
   }
 
   const glassesLine = pc?.glassesConnected
-    ? `${pc.glassesName ?? 'Glasses'} on ${r.pcName ?? 'PC'}`
+    ? `${pc.glassesModel ?? pc.glassesName ?? 'Glasses'} on ${r.pcName ?? 'PC'}`
     : r.status === 'connected' ? `No glasses found on ${r.pcName ?? 'the PC'}` : 'Plugged into this iPhone';
 
   return (
@@ -94,15 +94,43 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
         <>
           <Section title="Spatial screen" />
           <Group>
-            <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
-              <Text style={st.label}>Mode</Text>
-              <Segmented labels={['Anchor', 'Follow', 'Wide']} value={0} onChange={() => { }} disabled />
-              <T dim style={{ fontSize: 12, marginTop: 6, marginBottom: 4 }}>Use the glasses' own button for now. Switching from the app comes later.</T>
-            </View>
-            <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
-              onChange={v => { setPrefs({ screenScale: v }); if (pc) send({ cmd: 'screenScale', value: v }); done(`Screen size ${Math.round(v * 100)}%`); }} />
+            {pc?.screenSizeInches != null ? <>
+              <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+                <Text style={st.label}>Placement</Text>
+                <Segmented labels={['Fixed', 'Anchor', 'Follow']} value={PLACEMENTS.indexOf(pc.placement ?? 'fixed')} disabled={!pc.appDrawnScreen}
+                  onChange={i => { send({ cmd: 'placement', text: PLACEMENTS[i] }); done(['Fixed', 'Anchor', 'Follow'][i]); }} />
+                <T dim style={{ fontSize: 12, marginTop: 6, marginBottom: 4 }}>
+                  {!pc.appDrawnScreen ? 'These glasses place the screen themselves: use their own button.'
+                    : pc.headTracking === 'none' ? 'Anchor and Follow need head tracking from the Luma Ultra.'
+                    : 'Anchor keeps the screen in one place in the room. Follow trails your head. Fixed rides with your head.'}
+                </T>
+              </View>
+              <Stepper label="Screen size" value={pc.screenSizeInches} display={`${Math.round(pc.screenSizeInches)}″`} step={SCREEN.size.step} min={SCREEN.size.min} max={SCREEN.size.max}
+                onChange={v => { send({ cmd: 'screenSize', value: v }); done(`Screen ${Math.round(v)}″`); }} />
+              <Stepper label="Distance" value={pc.screenDistanceMetres ?? 4} display={`${(pc.screenDistanceMetres ?? 4).toFixed(2)} m`} step={SCREEN.distance.step}
+                min={SCREEN.distance.min} max={SCREEN.distance.max} onChange={v => { send({ cmd: 'distance', value: v }); done(`Distance ${v.toFixed(2)} m`); }} />
+              <Stepper label="IPD" value={pc.ipdMm ?? 63} display={`${(pc.ipdMm ?? 63).toFixed(1)} mm`} step={SCREEN.ipd.step} min={SCREEN.ipd.min} max={SCREEN.ipd.max}
+                onChange={v => { send({ cmd: 'ipd', value: v }); done(`IPD ${v.toFixed(1)} mm`); }} />
+              <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
+                <T dim style={{ fontSize: 12 }}>IPD is the distance between your pupils. The glasses' optics cover {SCREEN.ipd.opticsMin}–{SCREEN.ipd.opticsMax} mm.</T>
+              </View>
+            </> : <>
+              <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+                <Text style={st.label}>Mode</Text>
+                <Segmented labels={['Anchor', 'Follow', 'Wide']} value={0} onChange={() => { }} disabled />
+                <T dim style={{ fontSize: 12, marginTop: 6, marginBottom: 4 }}>Use the glasses' own button, or update the PC app for Anchor and Follow.</T>
+              </View>
+              <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
+                onChange={v => { setPrefs({ screenScale: v }); if (pc) send({ cmd: 'screenScale', value: v }); done(`Screen size ${Math.round(v * 100)}%`); }} />
+            </>}
             <Stepper label="Depth (on the PC)" value={pc?.depth ?? prefs.depth} display={fmtDepth(pc?.depth ?? prefs.depth)} step={0.25} min={-5} max={5}
               disabled={!pc} onChange={v => { setPrefs({ depth: v }); send({ cmd: 'depth', value: v }); done(`Depth ${fmtDepth(v)}`); }} />
+            {pc?.screenSizeInches != null && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, paddingVertical: 10 }}>
+                <Chip label="Stabiliser" on={!!pc.stabiliser} onPress={() => { send({ cmd: 'stabiliser', flag: !pc.stabiliser }); done(pc.stabiliser ? 'Stabiliser off' : 'Stabiliser on'); }} />
+                <Chip label="Test pattern" on={!!pc.testPattern} onPress={() => { send({ cmd: 'testPattern', flag: !pc.testPattern }); done(pc.testPattern ? 'Test pattern off' : 'Test pattern'); }} />
+              </View>
+            )}
             <ListRow glyph="⟲" label="Bring the screen back in front of you" disabled={!pc} onPress={() => send({ cmd: 'recenter' })} />
           </Group>
 
@@ -114,6 +142,25 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
                   onChange={i => { send({ cmd: 'stereo', flag: i === 1 }); done(i === 1 ? 'Glasses in 3D' : 'Glasses in 2D'); }} />
                 <T dim style={{ fontSize: 12, marginTop: 8 }}>Switches the glasses plugged into the PC. The picture blinks for a second while they change.</T>
               </View>
+              {(pc!.glassesRefreshRates?.length ?? 0) > 0 && (
+                <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+                  <Text style={st.label}>Refresh rate</Text>
+                  <Segmented labels={pc!.glassesRefreshRates!.map(hz => `${hz} Hz`)} value={pc!.glassesRefreshRates!.indexOf(pc!.glassesRefreshHz ?? -1)}
+                    onChange={i => { const hz = pc!.glassesRefreshRates![i]; send({ cmd: 'refreshRate', value: hz }); done(`${hz} Hz`); }} />
+                  <T dim style={{ fontSize: 12, marginTop: 6 }}>3D runs at 60 or 90 Hz.</T>
+                </View>
+              )}
+              {pc!.headTracking != null && pc!.headTracking !== 'none' && (
+                <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+                  <Text style={st.label}>Head tracking</Text>
+                  <Segmented labels={['6DoF', '3DoF']} value={pc!.headTracking === '3dof' ? 1 : 0}
+                    onChange={i => { send({ cmd: 'sixDof', flag: i === 0 }); done(i === 0 ? '6DoF tracking' : '3DoF tracking'); }} />
+                </View>
+              )}
+              {pc!.autoSideBySide != null && (
+                <ListRow glyph="⧉" label="Side by side while playing" value={pc!.autoSideBySide ? 'On' : 'Off'}
+                  onPress={() => { send({ cmd: 'autoSideBySide', flag: !pc!.autoSideBySide }); done(pc!.autoSideBySide ? 'Side by side while playing off' : 'Side by side while playing on'); }} />
+              )}
             </Group>
           </>}
 
@@ -142,24 +189,34 @@ export default function GlassesScreen({ onOpenRemote }: { onOpenRemote?: () => v
           <Section title="Colour" />
           <Group>
             {ctl ? (
-              <Stepper label="Brightness" value={pc!.glassesBrightness ?? 6} display={String(pc!.glassesBrightness ?? '—')} step={1} min={0} max={9}
+              <Stepper label="Brightness" value={pc!.glassesBrightness ?? 4} display={String(pc!.glassesBrightness ?? '—')} step={1} min={0} max={pc!.glassesBrightnessMax ?? 9}
                 onChange={v => { send({ cmd: 'brightness', index: v }); done(`Brightness ${v}`); }} />
             ) : <ListRow glyph="☀︎" label="Brightness" value="On the glasses" disabled />}
             {ctl ? (
               <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
-                <Text style={st.label}>Dimming</Text>
-                <Segmented labels={['Clear', 'Medium', 'Dark']} value={pc!.glassesDimming ?? -1}
-                  onChange={i => { send({ cmd: 'dimming', index: i }); done(`Dimming ${['clear', 'medium', 'dark'][i]}`); }} />
+                <Text style={st.label}>{pc!.glassesDimmingMax === 1 ? 'Lens tint' : 'Dimming'}</Text>
+                {pc!.glassesDimmingMax === 1 ? (
+                  <Segmented labels={['Clear', 'Tinted']} value={pc!.glassesDimming ?? -1}
+                    onChange={i => { send({ cmd: 'dimming', index: i }); done(i === 1 ? 'Lens tint on' : 'Lens tint off'); }} />
+                ) : (
+                  <Segmented labels={['Clear', 'Medium', 'Dark']} value={pc!.glassesDimming ?? -1}
+                    onChange={i => { send({ cmd: 'dimming', index: i }); done(`Dimming ${['clear', 'medium', 'dark'][i]}`); }} />
+                )}
               </View>
             ) : <ListRow glyph="◐" label="Dimming" value="On the glasses" disabled />}
-            <ListRow glyph="🌡" label="Colour temperature" value="On the glasses" disabled />
+            <ListRow glyph="🎨" label="Colour mode" value="On the glasses (L1 twice)" disabled />
           </Group>
           <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4 }}>
-            {ctl ? 'Changes go straight to the glasses plugged into your PC.' : 'Brightness and dimming work when the phone is connected to the PC and the glasses are plugged into it.'}
+            {ctl ? `Changes go straight to the ${pc!.glassesModel ?? 'glasses'} plugged into your PC.`
+              : pc?.glassesNote ?? 'Brightness and tint work when the phone is connected to the PC and the glasses are plugged into it.'}
           </T>
 
           <Section title="Sound" />
           <Group>
+            {ctl && (pc!.glassesVolumeMax ?? 0) > 0 && (
+              <Stepper label="Glasses speaker" value={pc!.glassesVolume ?? 4} display={String(pc!.glassesVolume ?? '—')} step={1} min={0} max={pc!.glassesVolumeMax!}
+                onChange={v => { send({ cmd: 'glassesVolume', index: v }); done(`Glasses speaker ${v}`); }} />
+            )}
             {pc ? (
               <Stepper label="PC volume" value={pc.volume} display={`${Math.round(pc.volume * 100)}%`} step={0.05} min={0} max={1}
                 onChange={v => { send({ cmd: 'volume', value: v }); done(`Volume ${Math.round(v * 100)}%`); }} />
@@ -221,6 +278,7 @@ function Preview() {
 }
 
 const fmtDepth = (d: number) => (d > 0 ? '+' : '') + d.toFixed(2);
+const PLACEMENTS: Placement[] = ['fixed', 'anchor', 'follow'];
 
 function SceneTile({ s, color, selected, onPress, onLong }: { s: Scene; color: string; selected: boolean; onPress: () => void; onLong: () => void }) {
   return (
