@@ -144,3 +144,21 @@ export function pictureLayout(p: Pick<Prefs, 'screenScale' | 'sideView' | 'sideP
     box: { height: pct(p.sideScale / (1 - 2 * EDGE_Y)), aspectRatio: 16 / 9 },
   };
 }
+
+/**
+ * The same placement for something drawn at full size and then scaled down, like a web page:
+ * the page keeps its normal layout and just gets smaller. Main view: centred at the screen size.
+ * Side View: at the chosen spot, with the Side View size as its share of the view.
+ * W and H are the size of the area; returns where the top-left corner goes and the scale.
+ */
+export function scaledFrame(W: number, H: number, p: Pick<Prefs, 'screenScale' | 'sideView' | 'sidePosition' | 'sideScale'>) {
+  if (!p.sideView) {
+    const s = p.screenScale;
+    return { x: (W - s * W) / 2, y: (H - s * H) / 2, scale: s };
+  }
+  const s = p.sideScale, w = s * W, h = s * H, pos = p.sidePosition;
+  const ex = EDGE_X * W, ey = EDGE_Y * H;
+  const x = pos === 'topLeft' || pos === 'left' || pos === 'bottomLeft' ? ex : onRightEdge(pos) ? W - ex - w : (W - w) / 2;
+  const y = pos.startsWith('top') ? ey : pos.startsWith('bottom') ? H - ey - h : (H - h) / 2;
+  return { x, y, scale: s };
+}

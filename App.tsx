@@ -12,15 +12,19 @@ import LibraryScreen from './src/screens/LibraryScreen';
 import PlayerScreen from './src/screens/PlayerScreen';
 import RemoteScreen from './src/screens/RemoteScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import WebScreen from './src/screens/WebScreen';
+import WebViewer from './src/screens/WebViewer';
 import { C } from './src/theme';
+import { closePage, initWeb, useOpenPage } from './src/web';
 
-export type Tab = 'video' | 'pc' | 'glasses' | 'settings';
-const TABS: [Tab, string, string][] = [['video', 'Video', '▶︎'], ['glasses', 'Glasses', '◎'], ['pc', 'PC remote', '⌘'], ['settings', 'Settings', '⚙︎']];
+export type Tab = 'video' | 'web' | 'pc' | 'glasses' | 'settings';
+const TABS: [Tab, string, string][] = [['video', 'Video', '▶︎'], ['web', 'Web', '🌐'], ['glasses', 'Glasses', '◎'], ['pc', 'PC remote', '⌘'], ['settings', 'Settings', '⚙︎']];
 
 export default function App() {
   useEffect(() => {
     void initPrefs();
     void initLibrary();
+    void initWeb();
     void restorePairing();
     // Files copied in from Finder or the Files app appear when the app comes back to the front.
     const sub = AppState.addEventListener('change', st => { if (st === 'active') void rescan(); });
@@ -38,12 +42,14 @@ export default function App() {
 function Shell() {
   const [tab, setTab] = useState<Tab>('video');
   const playing = usePlaying();
+  const page = useOpenPage();
   const insets = useSafeAreaInsets();
   return (
     <View style={st.root}>
     <SafeAreaView style={st.root} edges={['top']}>
       <View style={{ flex: 1 }}>
         {tab === 'video' && <LibraryScreen />}
+        {tab === 'web' && <WebScreen />}
         {tab === 'pc' && <RemoteScreen />}
         {tab === 'glasses' && <GlassesScreen />}
         {tab === 'settings' && <SettingsScreen />}
@@ -70,6 +76,7 @@ function Shell() {
 
     {/* The player covers the whole app, tab bar included, while a video plays. */}
     {playing && <PlayerScreen key={playing.id} video={playing} onClose={closePlayer} />}
+    {page && !playing && <WebViewer key={page} url={page} onClose={closePage} />}
     </View>
   );
 }
