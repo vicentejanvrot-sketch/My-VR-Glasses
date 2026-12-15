@@ -40,6 +40,7 @@ function Shell() {
   const playing = usePlaying();
   const insets = useSafeAreaInsets();
   return (
+    <View style={st.root}>
     <SafeAreaView style={st.root} edges={['top']}>
       <View style={{ flex: 1 }}>
         {tab === 'video' && <LibraryScreen />}
@@ -65,8 +66,11 @@ function Shell() {
         </View>
       </View>
 
-      {playing && <PlayerScreen key={playing.id} video={playing} onClose={closePlayer} />}
     </SafeAreaView>
+
+    {/* The player covers the whole app, tab bar included, while a video plays. */}
+    {playing && <PlayerScreen key={playing.id} video={playing} onClose={closePlayer} />}
+    </View>
   );
 }
 

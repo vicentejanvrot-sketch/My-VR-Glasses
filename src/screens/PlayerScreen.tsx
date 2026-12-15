@@ -1,8 +1,9 @@
 import { useEvent, useEventListener } from 'expo';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, Round, Stepper, s as ui } from '../components/ui';
 import { effectiveLayout, find, LocalVideo, savePosition, toggleFavourite, update, useLibrary } from '../library';
@@ -15,6 +16,8 @@ import { C, fmt, SCENE_COLORS } from '../theme';
  * Side-by-side files are shown as they are, so the glasses' own 3D mode splits them per eye;
  * "2D view" crops to the left eye for when the glasses are in 2D mode.
  * Side View shrinks the picture into one corner and shows 3D files in 2D, like the Beast's Side Mode.
+ * It is drawn as a full-screen layer over the app, not a Modal: a landscape Modal on iOS can keep
+ * its portrait touch area, which left the buttons on the right side dead.
  */
 export default function PlayerScreen({ video, onClose }: { video: LocalVideo; onClose: () => void }) {
   const insets = useSafeAreaInsets();
@@ -81,6 +84,12 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
 
   const close = () => { if (player.duration > 0) savePosition(item.id, player.currentTime, player.duration); onClose(); };
 
+  // Android back button: close the open panel first, then the player.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (sheet) setSheet(null); else close(); return true; });
+    return () => sub.remove();
+  }, [sheet]);
+
   function flash(t: string) { setNotice(t); setTimeout(() => setNotice(n => (n === t ? null : n)), 4000); }
   function poke() {
     setChrome(true);
@@ -105,8 +114,8 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
 
   const duration = player.duration || item.duration;
   return (
-    <Modal visible animationType="fade" supportedOrientations={['landscape']} onRequestClose={close}>
-      <View style={st.root}>
+    <View style={st.root}>
+        <StatusBar hidden />
         {/* One box for both modes, so the video keeps playing without a reload when Side View changes. */}
         <View style={[pictureBox(prefs), { overflow: 'hidden' }]}>
           <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
@@ -148,9 +157,10 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
           </>
         )}
 
-        <Modal visible={sheet !== null} transparent animationType="slide" supportedOrientations={['landscape']} onRequestClose={() => setSheet(null)}>
+        {sheet !== null && (
           <Pressable style={st.sheetBg} onPress={() => setSheet(null)}>
-            <View style={st.sheet}>
+            {/* Taps inside the panel stay in the panel. */}
+            <Pressable style={st.sheet} onPress={() => { }}>
               <ScrollView contentContainerStyle={{ gap: 8 }}>
                 {sheet === 'screen' && <>
                   <Text style={st.sheetTitle}>Scenes</Text>
@@ -184,11 +194,10 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
                   )),
                 ]}
               </ScrollView>
-            </View>
+            </Pressable>
           </Pressable>
-        </Modal>
-      </View>
-    </Modal>
+        )}
+    </View>
   );
 }
 
@@ -210,7 +219,7 @@ export function Seek({ position, duration, onSeek }: { position: number; duratio
 }
 
 const st = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
+  root: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', zIndex: 100, elevation: 100 },
   top: { position: 'absolute', top: 10, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: C.text, fontSize: 17, fontWeight: '700' },
   sub: { color: C.dim, fontSize: 12, marginTop: 1 },
@@ -223,6 +232,6 @@ const st = StyleSheet.create({
   fill: { height: 4, backgroundColor: C.accent, borderRadius: 2 },
   time: { color: C.dim, fontSize: 12, fontVariant: ['tabular-nums'] },
   notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
-  sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', alignItems: 'center' },
+  sheetBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, width: '64%', maxHeight: '85%' },
 });
