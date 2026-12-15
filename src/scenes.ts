@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { DimensionValue, ViewStyle } from 'react-native';
 import { send, snapshot } from './remote/client';
 import { load, save } from './storage';
 
@@ -30,17 +31,33 @@ export function detail(s: Scene) {
   return parts.join(' · ');
 }
 
+// Side View: the picture shrinks into one corner so you can see the room around it.
+// The Luma Ultra has no Side Mode of its own (only the Beast does), so the player draws it.
+export type Corner = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+export const CORNERS: [Corner, string][] = [
+  ['topLeft', 'Top left'], ['topRight', 'Top right'], ['bottomLeft', 'Bottom left'], ['bottomRight', 'Bottom right'],
+];
+export const cornerName = (c: Corner) => CORNERS.find(x => x[0] === c)?.[1] ?? c;
+/** Side View picture height as a share of the view. */
+export const SIDE = { min: 0.25, max: 0.6, step: 0.05, default: 0.4 };
+
 /** What the phone's own player uses. */
 export type Prefs = {
   sceneId?: string;
   screenScale: number;   // picture size on the phone, 0.5 to 1
   depth: number;         // sent to the PC; the phone shows side-by-side as is
   eyeView: 'both' | 'left';
+  sideView: boolean;     // Side View on or off
+  sideCorner: Corner;    // the corner it uses, kept while Side View is off
+  sideScale: number;     // Side View size, SIDE.min to SIDE.max
   custom: Scene[];
 };
 
 const KEY = 'prefs.v1';
-let prefs: Prefs = { sceneId: 'cinema', screenScale: 1, depth: 0, eyeView: 'both', custom: [] };
+let prefs: Prefs = {
+  sceneId: 'cinema', screenScale: 1, depth: 0, eyeView: 'both',
+  sideView: false, sideCorner: 'bottomRight', sideScale: SIDE.default, custom: [],
+};
 const listeners = new Set<() => void>();
 const emit = () => { prefs = { ...prefs }; listeners.forEach(l => l()); void save(KEY, prefs); };
 
@@ -57,7 +74,8 @@ export function setPrefs(patch: Partial<Prefs>) {
 }
 
 export function applyScene(s: Scene) {
-  prefs = { ...prefs, sceneId: s.id, screenScale: s.screenScale, depth: s.depth };
+  // Scenes are about the big screen, so picking one leaves Side View.
+  prefs = { ...prefs, sceneId: s.id, screenScale: s.screenScale, depth: s.depth, sideView: false };
   emit();
   if (snapshot().status === 'connected') {
     if (s.builtIn) send({ cmd: 'scene', text: s.id });
@@ -78,4 +96,25 @@ export function saveCustom(name: string) {
 export function deleteCustom(id: string) {
   prefs = { ...prefs, custom: prefs.custom.filter(c => c.id !== id), sceneId: prefs.sceneId === id ? undefined : prefs.sceneId };
   emit();
+}
+
+const pct = (n: number) => `${Math.round(n * 1000) / 10}%` as DimensionValue;
+
+/**
+ * Where the picture sits inside the player (or a preview of it): centred at the screen size,
+ * or a 16:9 box in the chosen corner for Side View. The box keeps clear of the outer edge,
+ * where the glasses' picture is least sharp.
+ */
+export function pictureBox(p: Pick<Prefs, 'screenScale' | 'sideView' | 'sideCorner' | 'sideScale'>): ViewStyle {
+  if (!p.sideView) {
+    const s = p.screenScale;
+    return { position: 'absolute', left: pct((1 - s) / 2), top: pct((1 - s) / 2), width: pct(s), height: pct(s) };
+  }
+  const left = p.sideCorner === 'topLeft' || p.sideCorner === 'bottomLeft';
+  const top = p.sideCorner === 'topLeft' || p.sideCorner === 'topRight';
+  return {
+    position: 'absolute', height: pct(p.sideScale), aspectRatio: 16 / 9,
+    ...(left ? { left: '5%' } : { right: '5%' }),
+    ...(top ? { top: '7%' } : { bottom: '7%' }),
+  };
 }

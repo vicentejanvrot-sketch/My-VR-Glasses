@@ -6,7 +6,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, Round, Stepper, s as ui } from '../components/ui';
 import { effectiveLayout, find, LocalVideo, savePosition, toggleFavourite, update, useLibrary } from '../library';
-import { allScenes, applyScene, setPrefs, usePrefs } from '../scenes';
+import { allScenes, applyScene, cornerName, CORNERS, pictureBox, setPrefs, SIDE, usePrefs } from '../scenes';
 import { is3D, Layout, LAYOUTS, layoutName } from '../stereo';
 import { C, fmt, SCENE_COLORS } from '../theme';
 
@@ -14,6 +14,7 @@ import { C, fmt, SCENE_COLORS } from '../theme';
  * Full-screen player on the phone. With the glasses plugged in, iOS mirrors this screen to them.
  * Side-by-side files are shown as they are, so the glasses' own 3D mode splits them per eye;
  * "2D view" crops to the left eye for when the glasses are in 2D mode.
+ * Side View shrinks the picture into one corner and shows 3D files in 2D, like the Beast's Side Mode.
  */
 export default function PlayerScreen({ video, onClose }: { video: LocalVideo; onClose: () => void }) {
   const insets = useSafeAreaInsets();
@@ -21,6 +22,7 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
   const prefs = usePrefs();
   useLibrary(); // re-render when favourites or the 3D format change
   const eyeView = prefs.eyeView;
+  const side = prefs.sideView;
   const setEyeView = (f: (v: 'both' | 'left') => 'both' | 'left') => setPrefs({ eyeView: f(eyeView) });
   const [sheet, setSheet] = useState<null | 'layout' | 'audio' | 'subs' | 'screen'>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -64,6 +66,11 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
     if (status === 'error') flash("This video can't be played on iPhone (MP4, M4V and MOV with H.264 or HEVC work).");
   }, [status]);
 
+  // Side View has no room for two eye pictures, so 3D files show one eye, as on the Beast.
+  useEffect(() => {
+    if (side && is3D(layout) && layout !== 'spatial' && eyeView === 'both') flash('Side View shows 3D videos in 2D. Keep the glasses in 2D.');
+  }, [side]);
+
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
     if (Date.now() - lastSave.current > 5000 && player.duration > 0) {
       lastSave.current = Date.now();
@@ -84,9 +91,14 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
 
   const skip = (sec: number) => { player.seekBy(sec); poke(); };
   const setLayout = (l: Layout) => { update(item.id, { layout: l }); setSheet(null); };
+  const toggleSide = () => {
+    setPrefs({ sideView: !side });
+    flash(side ? 'Side View off' : `Side View, ${cornerName(prefs.sideCorner).toLowerCase()}`);
+    poke();
+  };
 
-  // Crop to the left eye in "2D view": make the video twice as wide (SBS) or tall (OU) and clip.
-  const crop = eyeView === 'left' && is3D(layout) && layout !== 'spatial';
+  // Crop to the left eye in "2D view" or Side View: make the video twice as wide (SBS) or tall (OU) and clip.
+  const crop = (eyeView === 'left' || side) && is3D(layout) && layout !== 'spatial';
   const cropStyle = !crop ? StyleSheet.absoluteFill
     : layout === 'overUnder' ? { position: 'absolute' as const, left: 0, top: 0, width: '100%' as const, height: '200%' as const }
       : { position: 'absolute' as const, left: 0, top: 0, width: '200%' as const, height: '100%' as const };
@@ -95,10 +107,9 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
   return (
     <Modal visible animationType="fade" supportedOrientations={['landscape']} onRequestClose={close}>
       <View style={st.root}>
-        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-          <View style={{ width: `${prefs.screenScale * 100}%`, height: `${prefs.screenScale * 100}%`, overflow: 'hidden' }}>
-            <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
-          </View>
+        {/* One box for both modes, so the video keeps playing without a reload when Side View changes. */}
+        <View style={[pictureBox(prefs), { overflow: 'hidden' }]}>
+          <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
         </View>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (chrome ? setChrome(false) : poke())} />
 
@@ -110,11 +121,14 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
               <Round glyph="✕" size={40} onPress={close} label="Close" />
               <View style={{ flex: 1 }}>
                 <Text style={st.title} numberOfLines={1}>{item.title}</Text>
-                <Text style={st.sub} numberOfLines={1}>{layoutName(layout)}{is3D(layout) ? (eyeView === 'both' ? ' · 3D view' : ' · 2D view') : ''}</Text>
+                <Text style={st.sub} numberOfLines={1}>
+                  {layoutName(layout)}{is3D(layout) ? (eyeView === 'both' && !side ? ' · 3D view' : ' · 2D view') : ''}{side ? ' · Side View' : ''}
+                </Text>
               </View>
               <Round glyph={item.favourite ? '★' : '☆'} size={40} onPress={() => toggleFavourite(item.id)} label="Favourite" />
               <Chip label="3D format" onPress={() => setSheet('layout')} />
-              {is3D(layout) && <Chip label={eyeView === 'both' ? '3D view' : '2D view'} on={eyeView === 'both'} onPress={() => setEyeView(v => (v === 'both' ? 'left' : 'both'))} />}
+              {is3D(layout) && !side && <Chip label={eyeView === 'both' ? '3D view' : '2D view'} on={eyeView === 'both'} onPress={() => setEyeView(v => (v === 'both' ? 'left' : 'both'))} />}
+              <Chip label="Side View" on={side} onPress={toggleSide} />
               <Chip label="Screen" onPress={() => setSheet('screen')} />
             </View>
             <View style={[st.bottom, { paddingLeft: insets.left + 18, paddingRight: insets.right + 18, paddingBottom: insets.bottom + 12 }]}>
@@ -144,7 +158,15 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
                     {allScenes(prefs).map((sc, i) => <Chip key={sc.id} label={`${sc.glyph} ${sc.name}`} on={prefs.sceneId === sc.id} color={SCENE_COLORS[i % SCENE_COLORS.length]} onPress={() => applyScene(sc)} />)}
                   </View>
                   <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
-                    onChange={v => setPrefs({ screenScale: v })} />
+                    disabled={side} onChange={v => setPrefs({ screenScale: v })} />
+                  <Text style={[st.sheetTitle, { marginTop: 8 }]}>Side View</Text>
+                  <Text style={st.sheetNote}>A smaller picture in one corner, so you can see around it. 3D videos show in 2D.</Text>
+                  <View style={ui.row}>
+                    <Chip label="Off" on={!side} onPress={() => setPrefs({ sideView: false })} />
+                    {CORNERS.map(([k, n]) => <Chip key={k} label={n} on={side && prefs.sideCorner === k} onPress={() => setPrefs({ sideView: true, sideCorner: k })} />)}
+                  </View>
+                  <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}
+                    onChange={v => setPrefs({ sideScale: v, sideView: true })} />
                 </>}
                 {sheet === 'layout' && <Text style={st.sheetTitle}>3D format</Text>}
                 {sheet === 'audio' && <Text style={st.sheetTitle}>Voice track</Text>}
@@ -194,6 +216,7 @@ const st = StyleSheet.create({
   sub: { color: C.dim, fontSize: 12, marginTop: 1 },
   transport: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   sheetTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginBottom: 4 },
+  sheetNote: { color: C.dim, fontSize: 13, marginTop: -4, marginBottom: 2 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', paddingTop: 12 },
   bar: { height: 22, justifyContent: 'center' },
   rail: { height: 4, backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 2, overflow: 'hidden' },
