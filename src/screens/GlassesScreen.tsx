@@ -114,11 +114,11 @@ export default function GlassesScreen() {
           <Section title="Screen" />
           <Group>
             <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
-              disabled={prefs.sideView} onChange={v => { setPrefs({ screenScale: v }); local(`Screen size ${Math.round(v * 100)}%`); }} />
+              onChange={v => { setPrefs({ screenScale: v, sideView: false }); local(`Screen size ${Math.round(v * 100)}%`); }} />
             <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
               <T dim style={{ fontSize: 12, lineHeight: 17 }}>
-                {prefs.sideView ? 'Side View is on, so the picture uses the Side View size below.'
-                  : 'Make the picture smaller if the edges are hard to see. The glasses keep it in front of your eyes.'}
+                {prefs.sideView ? 'Side View is on. Changing the screen size goes back to the main view.'
+                  : 'Make the picture smaller if the edges are hard to see. To watch it change on the glasses, use Screen in the player while a video plays.'}
               </T>
             </View>
           </Group>

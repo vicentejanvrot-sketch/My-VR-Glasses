@@ -100,6 +100,8 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
 
   const skip = (sec: number) => { player.seekBy(sec); poke(); };
   const setLayout = (l: Layout) => { update(item.id, { layout: l }); setSheet(null); };
+  // The Screen panel sits on the side away from the picture, with no dimming, so changes show live.
+  const panelOnLeft = side && (prefs.sideCorner === 'topRight' || prefs.sideCorner === 'bottomRight');
   const toggleSide = () => {
     setPrefs({ sideView: !side });
     flash(side ? 'Side View off' : `Side View, ${cornerName(prefs.sideCorner).toLowerCase()}`);
@@ -158,9 +160,10 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
         )}
 
         {sheet !== null && (
-          <Pressable style={st.sheetBg} onPress={() => setSheet(null)}>
+          <Pressable style={[st.sheetBg, sheet === 'screen' && { backgroundColor: 'transparent' }]} onPress={() => setSheet(null)}>
             {/* Taps inside the panel stay in the panel. */}
-            <Pressable style={st.sheet} onPress={() => { }}>
+            <Pressable onPress={() => { }}
+              style={sheet === 'screen' ? [st.panel, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }] : st.sheet}>
               <ScrollView contentContainerStyle={{ gap: 8 }}>
                 {sheet === 'screen' && <>
                   <Text style={st.sheetTitle}>Scenes</Text>
@@ -168,7 +171,7 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
                     {allScenes(prefs).map((sc, i) => <Chip key={sc.id} label={`${sc.glyph} ${sc.name}`} on={prefs.sceneId === sc.id} color={SCENE_COLORS[i % SCENE_COLORS.length]} onPress={() => applyScene(sc)} />)}
                   </View>
                   <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
-                    disabled={side} onChange={v => setPrefs({ screenScale: v })} />
+                    onChange={v => setPrefs({ screenScale: v, sideView: false })} />
                   <Text style={[st.sheetTitle, { marginTop: 8 }]}>Side View</Text>
                   <Text style={st.sheetNote}>A smaller picture in one corner, so you can see around it. 3D videos show in 2D.</Text>
                   <View style={ui.row}>
@@ -234,4 +237,5 @@ const st = StyleSheet.create({
   notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
   sheetBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, width: '64%', maxHeight: '85%' },
+  panel: { position: 'absolute', top: 10, bottom: 10, width: '44%', backgroundColor: 'rgba(28,28,30,0.96)', borderRadius: 18, padding: 14 },
 });
