@@ -15,7 +15,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { C } from './src/theme';
 
 export type Tab = 'video' | 'pc' | 'glasses' | 'settings';
-const TABS: [Tab, string, string][] = [['video', 'Video', '▶︎'], ['pc', 'PC remote', '⌘'], ['glasses', 'Glasses', '◎'], ['settings', 'Settings', '⚙︎']];
+const TABS: [Tab, string, string][] = [['video', 'Video', '▶︎'], ['glasses', 'Glasses', '◎'], ['pc', 'PC remote', '⌘'], ['settings', 'Settings', '⚙︎']];
 
 export default function App() {
   useEffect(() => {
@@ -44,7 +44,7 @@ function Shell() {
       <View style={{ flex: 1 }}>
         {tab === 'video' && <LibraryScreen />}
         {tab === 'pc' && <RemoteScreen />}
-        {tab === 'glasses' && <GlassesScreen onOpenRemote={() => setTab('pc')} />}
+        {tab === 'glasses' && <GlassesScreen />}
         {tab === 'settings' && <SettingsScreen />}
       </View>
 
