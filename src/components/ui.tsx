@@ -129,7 +129,7 @@ export const T = ({ children, style, dim, numberOfLines }: { children: React.Rea
 
 export const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, paddingBottom: 4 },
-  headerText: { color: C.text, fontSize: 30, fontWeight: '800', letterSpacing: 0.2 },
+  headerText: { color: C.text, fontSize: 28, fontWeight: '800', letterSpacing: 0.2 },
   card: { backgroundColor: C.card, borderRadius: 14, padding: 14, marginTop: 10 },
   section: { color: C.dim, fontSize: 11, marginTop: 24, marginBottom: 2, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 },
