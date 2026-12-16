@@ -19,8 +19,9 @@ const STARTERS: Site[] = [
 ];
 /** Starters the first browser build already offered, for lists saved before this was tracked. */
 const FIRST_STARTERS = ['travel-one', 'gmail'];
-/** Travel One's address in the first browser build, moved to the web app's dashboard. */
-const OLD_TRAVEL_ONE = 'https://travelone.ca';
+/** Travel One's home page (the first browser build's shortcut, or a saved copy of it), with or
+ * without www or a trailing slash, on either domain. It moves to the web app's dashboard. */
+const isOldTravelOne = (url: string) => /^https?:\/\/(www\.)?(travelone|travel1)\.ca\/?$/i.test(url.trim());
 
 let sites: Site[] = STARTERS;
 let offered: string[] = STARTERS.map(s => s.id); // starter ids already put in the list once
@@ -40,11 +41,12 @@ export async function initWeb() {
   if (saved.orientation === 'portrait' || saved.orientation === 'landscape') { orientation = saved.orientation; orientationListeners.forEach(l => l()); }
   if (typeof saved.pageScale === 'number' && saved.pageScale >= 0.5 && saved.pageScale <= 1) { pageScale = saved.pageScale; scaleListeners.forEach(l => l()); }
   if (Array.isArray(saved.sites)) {
-    let list = saved.sites.map(s => (s.id === 'travel-one' && s.url === OLD_TRAVEL_ONE ? { ...s, url: STARTERS[0].url } : s));
+    let list = saved.sites.map(s => (isOldTravelOne(s.url) ? { ...s, url: STARTERS[0].url } : s));
+    list = list.filter((s, i) => list.findIndex(x => x.url === s.url) === i); // one entry per address
     const before = Array.isArray(saved.offered) ? saved.offered : FIRST_STARTERS;
     const fresh = STARTERS.filter(s => !before.includes(s.id) && !list.some(x => x.url === s.url));
     list = [...list, ...fresh];
-    const changed = fresh.length > 0 || list.some((s, i) => s !== saved.sites![i]) || !Array.isArray(saved.offered);
+    const changed = fresh.length > 0 || list.length !== saved.sites.length || list.some((s, i) => s !== saved.sites![i]) || !Array.isArray(saved.offered);
     sites = list; sitesSaved = true; offered = STARTERS.map(s => s.id);
     siteListeners.forEach(l => l());
     if (changed) persist();
