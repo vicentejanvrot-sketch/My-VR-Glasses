@@ -9,12 +9,21 @@ export type Site = { id: string; title: string; url: string };
 export type Orientation = 'portrait' | 'landscape';
 
 const KEY = 'web.sites.v1';
-const DEFAULTS: Site[] = [
-  { id: 'travel-one', title: 'Travel One', url: 'https://travelone.ca' },
+// Starter shortcuts. One added in a later version also shows up for people who already saved
+// their own list, once; one they removed stays removed.
+const STARTERS: Site[] = [
+  { id: 'travel-one', title: 'Travel One', url: 'https://webapp.travelone.ca/dashboard-new' },
+  { id: 'my-feeds', title: 'My Feeds', url: 'https://webapp.myfeeds.ca/' },
   { id: 'gmail', title: 'Gmail', url: 'https://mail.google.com' },
+  { id: 'youtube', title: 'YouTube', url: 'https://m.youtube.com' },
 ];
+/** Starters the first browser build already offered, for lists saved before this was tracked. */
+const FIRST_STARTERS = ['travel-one', 'gmail'];
+/** Travel One's address in the first browser build, moved to the web app's dashboard. */
+const OLD_TRAVEL_ONE = 'https://travelone.ca';
 
-let sites: Site[] = DEFAULTS;
+let sites: Site[] = STARTERS;
+let offered: string[] = STARTERS.map(s => s.id); // starter ids already put in the list once
 let sitesSaved = false; // false until the list is saved once, so the starter sites keep showing
 let orientation: Orientation = 'portrait'; // portrait is easier for typing
 let pageScale = 1; // page size in the main view, 0.5 to 1
@@ -26,12 +35,22 @@ const scaleListeners = new Set<() => void>();
 
 export async function initWeb() {
   // sites null means the list was never saved, so the starter sites show; an empty list stays empty.
-  const saved = await load<{ sites: Site[] | null; orientation?: Orientation; pageScale?: number }>(KEY, { sites: null });
-  if (Array.isArray(saved.sites)) { sites = saved.sites; sitesSaved = true; siteListeners.forEach(l => l()); }
+  const saved = await load<{ sites: Site[] | null; offered?: string[]; orientation?: Orientation; pageScale?: number }>(KEY, { sites: null });
+  // Read these first, so saving the updated site list below keeps them.
   if (saved.orientation === 'portrait' || saved.orientation === 'landscape') { orientation = saved.orientation; orientationListeners.forEach(l => l()); }
   if (typeof saved.pageScale === 'number' && saved.pageScale >= 0.5 && saved.pageScale <= 1) { pageScale = saved.pageScale; scaleListeners.forEach(l => l()); }
+  if (Array.isArray(saved.sites)) {
+    let list = saved.sites.map(s => (s.id === 'travel-one' && s.url === OLD_TRAVEL_ONE ? { ...s, url: STARTERS[0].url } : s));
+    const before = Array.isArray(saved.offered) ? saved.offered : FIRST_STARTERS;
+    const fresh = STARTERS.filter(s => !before.includes(s.id) && !list.some(x => x.url === s.url));
+    list = [...list, ...fresh];
+    const changed = fresh.length > 0 || list.some((s, i) => s !== saved.sites![i]) || !Array.isArray(saved.offered);
+    sites = list; sitesSaved = true; offered = STARTERS.map(s => s.id);
+    siteListeners.forEach(l => l());
+    if (changed) persist();
+  }
 }
-const persist = () => void save(KEY, { sites: sitesSaved ? sites : null, orientation, pageScale });
+function persist() { void save(KEY, { sites: sitesSaved ? sites : null, offered, orientation, pageScale }); }
 function setSites(next: Site[]) { sites = next; sitesSaved = true; siteListeners.forEach(l => l()); persist(); }
 
 export const useSites = () => useSyncExternalStore(cb => { siteListeners.add(cb); return () => siteListeners.delete(cb); }, () => sites);
