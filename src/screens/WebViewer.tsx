@@ -6,14 +6,35 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
-import { CANVAS, onRightEdge, positionName, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
+import { CANVAS, onRightEdge, positionName, Prefs, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
 import { C } from '../theme';
-import { addSite, hostOf, setPageScale, setWebOrientation, usePageScale, useSites, useWebOrientation } from '../web';
+import { addSite, hostOf, removeSite, setPageScale, setWebOrientation, usePageScale, useSites, useWebOrientation } from '../web';
 import { EXIT_FULLSCREEN_JS, FULLSCREEN_JS } from '../webFullscreen';
 
 // Toolbar height: one row in landscape, two rows in portrait where the screen is narrow.
 const BAR_LANDSCAPE = 52;
 const BAR_PORTRAIT = 100;
+// Gap from the screen edges in Side View, the same as for videos.
+const EDGE_X = 0.05;
+const EDGE_Y = 0.07;
+
+const onLeftEdge = (pos: Prefs['sidePosition']) => pos === 'topLeft' || pos === 'left' || pos === 'bottomLeft';
+
+/**
+ * Side View for a video the page put in full screen: the small window is 16:9 like the video, so
+ * the video fills all of it instead of sitting inside a page-shaped window. The page is laid out
+ * at a 16:9 size (w x h) and scaled down into the window at x, y.
+ */
+function sideVideoFrame(W: number, H: number, p: Pick<Prefs, 'sidePosition' | 'sideScale'>) {
+  const w = Math.min(W, (H * 16) / 9), h = (w * 9) / 16;
+  let boxH = p.sideScale * H, boxW = (boxH * 16) / 9;
+  const maxW = W * (1 - 2 * EDGE_X);
+  if (boxW > maxW) { boxW = maxW; boxH = (boxW * 9) / 16; }
+  const pos = p.sidePosition, ex = EDGE_X * W, ey = EDGE_Y * H;
+  const x = onLeftEdge(pos) ? ex : onRightEdge(pos) ? W - ex - boxW : (W - boxW) / 2;
+  const y = pos.startsWith('top') ? ey : pos.startsWith('bottom') ? H - ey - boxH : (H - boxH) / 2;
+  return { w, h, x, y, scale: boxW / w };
+}
 
 /**
  * A web page on the glasses, in portrait or landscape (the user's choice). The page is laid out
@@ -37,7 +58,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const [notice, setNotice] = useState<string | null>(null);
   const [keyboard, setKeyboard] = useState(0); // keyboard height while it shows
   const [pageFull, setPageFull] = useState(false); // the page has something in full screen
-  const saved = sites.some(s => s.url === nav.url);
+  const savedSite = sites.find(s => s.url === nav.url);
+  const saved = !!savedSite;
 
   // Track the keyboard so the page can sit above it and the Hide keyboard button can show.
   useEffect(() => {
@@ -79,10 +101,16 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
     setPrefs({ sideView: !side });
     flash(side ? 'Main view' : `Side View, ${positionName(prefs.sidePosition).toLowerCase()}`);
   };
+  // Tap to save the page; tap again to take it off the saved sites.
   const save = () => {
-    if (saved) return;
-    addSite(nav.url, nav.title);
-    flash(`Saved ${nav.title || hostOf(nav.url)}`);
+    const name = nav.title || hostOf(nav.url);
+    if (savedSite) {
+      removeSite(savedSite.id);
+      flash(`Removed ${savedSite.title || name} from saved sites`);
+    } else {
+      addSite(nav.url, nav.title);
+      flash(`Saved ${name}`);
+    }
   };
   const turn = () => setWebOrientation(orientation === 'portrait' ? 'landscape' : 'portrait');
 
@@ -96,8 +124,18 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   // While the keyboard shows, the page ends above it, so what you type stays in view.
   const bottom = keyboard > 0 ? keyboard : portrait ? insets.bottom : 0;
   const area = { w: size.w, h: Math.max(0, size.h - top - bottom) };
-  const f = size.w ? scaledFrame(area.w, area.h, { ...prefs, screenScale: pageScale }) : null;
+  // A full-screen video in Side View gets a video-shaped window; otherwise the page keeps the
+  // shape of the page area and is scaled by the page size.
+  const f = !size.w ? null
+    : pageFull && side ? sideVideoFrame(area.w, area.h, prefs)
+      : { ...scaledFrame(area.w, area.h, { ...prefs, screenScale: pageScale }), w: area.w, h: area.h };
   const panelOnLeft = side && onRightEdge(prefs.sidePosition);
+  // While a video is in full screen its few buttons sit away from the Side View window.
+  const picTop = side && prefs.sidePosition.startsWith('top');
+  const picLeft = side && onLeftEdge(prefs.sidePosition);
+  const controlsAt = [picTop ? { bottom: insets.bottom + 8 } : { top: insets.top + 6 }, picLeft ? { right: insets.right + 10 } : { left: insets.left + 10 }];
+  // The panel leaves room for those buttons so they stay reachable.
+  const panelSpan = pageFull ? (picTop ? { top: insets.top + 10, bottom: insets.bottom + 48 } : { top: insets.top + 44, bottom: 10 }) : { top: top + 6, bottom: 10 };
 
   const chips = (
     <>
@@ -126,7 +164,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
       <StatusBar hidden />
       {f && (
         <View style={[{
-          position: 'absolute', left: 0, top, width: area.w, height: area.h, transformOrigin: 'top left',
+          position: 'absolute', left: 0, top, width: f.w, height: f.h, transformOrigin: 'top left',
           transform: [{ translateX: f.x }, { translateY: f.y }, { scale: f.scale }],
         }, side && st.sideFrame]}>
           <WebView<{}> ref={web} source={source} style={{ flex: 1, backgroundColor: '#000' }}
@@ -153,9 +191,11 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
           </View>
         )
       ) : pageFull ? (
-        <Pressable onPress={exitFullscreen} accessibilityLabel="Exit full screen" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
-          <Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>✕ Exit full screen</Text>
-        </Pressable>
+        <View style={[st.fullControls, ...controlsAt]}>
+          <Pill label="✕ Exit full screen" onPress={exitFullscreen} />
+          <Pill label="Side View" on={side} onPress={toggleSide} />
+          <Pill label="Screen" on={panel} onPress={() => setPanel(p => !p)} />
+        </View>
       ) : (
         <Pressable onPress={() => setBar(true)} accessibilityLabel="Show toolbar" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
           <Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>⌄ Menu</Text>
@@ -164,8 +204,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
 
       {panel && (
         <View style={portrait
-          ? [st.panel, { left: 12, right: 12, bottom: insets.bottom + 10, maxHeight: '60%' }]
-          : [st.panel, { top: top + 6, bottom: 10, width: '40%' }, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }]}>
+          ? [st.panel, { left: 12, right: 12, bottom: insets.bottom + (pageFull && picTop ? 48 : 10), maxHeight: '60%' }]
+          : [st.panel, panelSpan, { width: '40%' }, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }]}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
             <Stepper label="Page size" value={pageScale} display={`${Math.round(pageScale * 100)}%`} step={0.05} min={0.5} max={1}
               onChange={v => { setPageScale(v); setPrefs({ sideView: false }); }} />
@@ -187,8 +227,18 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
         </Pressable>
       )}
 
-      {notice && <View pointerEvents="none" style={[st.notice, { top: top + 12 }]}><Text style={{ color: C.text }}>{notice}</Text></View>}
+      {notice && <View pointerEvents="none" style={[st.notice, { top: pageFull && !picTop ? insets.top + 48 : top + 12 }]}><Text style={{ color: C.text }}>{notice}</Text></View>}
     </View>
+  );
+}
+
+/** A small button for the few controls shown over a full-screen video. */
+function Pill({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label.replace(/^✕ /, '')} accessibilityState={{ selected: !!on }}
+      style={[st.pill, on && { backgroundColor: C.accent }]}>
+      <Text style={{ color: on ? C.onAccent : C.text, fontSize: 13, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -200,6 +250,8 @@ const st = StyleSheet.create({
   title: { color: C.text, fontSize: 15, fontWeight: '700' },
   sub: { color: C.dim, fontSize: 11, marginTop: 1 },
   handle: { position: 'absolute', backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
+  fullControls: { position: 'absolute', flexDirection: 'row', gap: 8 },
+  pill: { backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
   panel: { position: 'absolute', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 18, padding: 14 },
   panelTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 6 },
   panelNote: { color: C.dim, fontSize: 13, marginTop: -4 },
