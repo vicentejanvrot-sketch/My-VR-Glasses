@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SidePicker from '../components/SidePicker';
 import { Btn, Chip, Round, Stepper, s as ui } from '../components/ui';
 import { effectiveLayout, find, LocalVideo, savePosition, toggleFavourite, update, useLibrary } from '../library';
-import { allScenes, applyScene, onRightEdge, pictureLayout, positionName, setPrefs, SIDE, usePrefs } from '../scenes';
+import { allScenes, applyScene, CANVAS, onRightEdge, pictureLayout, positionName, setPrefs, SIDE, usePrefs } from '../scenes';
 import { is3D, Layout, LAYOUTS, layoutName } from '../stereo';
 import { C, fmt, SCENE_COLORS } from '../theme';
 
@@ -183,6 +183,8 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
                     onPick={k => setPrefs({ sideView: true, sidePosition: k })} onMain={() => setPrefs({ sideView: false })} />
                   <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}
                     onChange={v => setPrefs({ sideScale: v, sideView: true })} />
+                  <Stepper label="Canvas size (whole app)" value={prefs.canvasScale} display={`${Math.round(prefs.canvasScale * 100)}%`} step={CANVAS.step} min={CANVAS.min} max={CANVAS.max}
+                    onChange={v => setPrefs({ canvasScale: v })} />
                 </>}
                 {sheet === 'layout' && <Text style={st.sheetTitle}>3D format</Text>}
                 {sheet === 'audio' && <Text style={st.sheetTitle}>Voice track</Text>}

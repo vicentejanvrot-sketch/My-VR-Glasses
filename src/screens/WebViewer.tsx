@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
-import { onRightEdge, positionName, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
+import { CANVAS, onRightEdge, positionName, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
 import { C } from '../theme';
 import { addSite, hostOf, setPageScale, setWebOrientation, usePageScale, useSites, useWebOrientation } from '../web';
 
@@ -160,6 +160,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
               onPick={k => setPrefs({ sideView: true, sidePosition: k })} onMain={() => setPrefs({ sideView: false })} />
             <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}
               onChange={v => setPrefs({ sideScale: v, sideView: true })} />
+            <Stepper label="Canvas size (whole app)" value={prefs.canvasScale} display={`${Math.round(prefs.canvasScale * 100)}%`} step={CANVAS.step} min={CANVAS.min} max={CANVAS.max}
+              onChange={v => setPrefs({ canvasScale: v })} />
           </ScrollView>
         </View>
       )}

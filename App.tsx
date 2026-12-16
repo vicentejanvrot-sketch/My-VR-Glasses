@@ -7,7 +7,7 @@ import { initLibrary, rescan } from './src/library';
 import { closePlayer, usePlaying } from './src/playback';
 import { restorePairing } from './src/remote/client';
 import { checkForUpdate } from './src/updates';
-import { initPrefs } from './src/scenes';
+import { initPrefs, usePrefs } from './src/scenes';
 import GlassesScreen from './src/screens/GlassesScreen';
 import LibraryScreen from './src/screens/LibraryScreen';
 import PlayerScreen from './src/screens/PlayerScreen';
@@ -36,10 +36,29 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Shell />
-    </SafeAreaProvider>
+    <Canvas>
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <Shell />
+      </SafeAreaProvider>
+    </Canvas>
+  );
+}
+
+/**
+ * Canvas size: the whole app, players included, sits in a smaller centred area with black
+ * around it, so nothing is at the glasses' blurry outer edge. The app lays itself out in that
+ * area, so text keeps its size. The safe area is measured inside it.
+ */
+function Canvas({ children }: { children: React.ReactNode }) {
+  const c = usePrefs().canvasScale ?? 1;
+  const inset = `${Math.round((1 - c) * 500) / 10}%` as const;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={{ position: 'absolute', left: inset, right: inset, top: inset, bottom: inset, overflow: 'hidden', borderRadius: c < 1 ? 14 : 0 }}>
+        {children}
+      </View>
+    </View>
   );
 }
 

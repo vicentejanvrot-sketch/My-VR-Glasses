@@ -46,6 +46,11 @@ const isPosition = (v: unknown): v is SidePosition => SIDE_POSITIONS.some(x => x
 export const onRightEdge = (p: SidePosition) => p === 'topRight' || p === 'right' || p === 'bottomRight';
 /** Side View picture height as a share of the view. */
 export const SIDE = { min: 0.25, max: 0.6, step: 0.05, default: 0.4 };
+/**
+ * Canvas size: the whole app sits in a centred area this share of the screen, so nothing is at
+ * the glasses' blurry outer edge. The app lays itself out in that area, so text keeps its size.
+ */
+export const CANVAS = { min: 0.7, max: 1, step: 0.05, default: 1 };
 
 /** What the phone's own player uses. */
 export type Prefs = {
@@ -56,13 +61,14 @@ export type Prefs = {
   sideView: boolean;     // Side View on, or the main view in the middle
   sidePosition: SidePosition; // where Side View puts the picture, kept while it is off
   sideScale: number;     // Side View size, SIDE.min to SIDE.max
+  canvasScale: number;   // Canvas size for the whole app, CANVAS.min to CANVAS.max
   custom: Scene[];
 };
 
 const KEY = 'prefs.v1';
 let prefs: Prefs = {
   sceneId: 'cinema', screenScale: 1, depth: 0, eyeView: 'both',
-  sideView: false, sidePosition: 'bottomRight', sideScale: SIDE.default, custom: [],
+  sideView: false, sidePosition: 'bottomRight', sideScale: SIDE.default, canvasScale: CANVAS.default, custom: [],
 };
 const listeners = new Set<() => void>();
 const emit = () => { prefs = { ...prefs }; listeners.forEach(l => l()); void save(KEY, prefs); };

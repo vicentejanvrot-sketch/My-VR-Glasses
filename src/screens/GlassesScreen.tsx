@@ -5,7 +5,7 @@ import { play } from '../playback';
 import SidePicker from '../components/SidePicker';
 import { Chip, Group, Header, ListRow, Section, Segmented, Stepper, T } from '../components/ui';
 import { Placement, SCREEN, send, useRemote } from '../remote/client';
-import { allScenes, applyScene, deleteCustom, detail, pictureLayout, positionName, saveCustom, Scene, setPrefs, SIDE, usePrefs } from '../scenes';
+import { allScenes, applyScene, CANVAS, deleteCustom, detail, pictureLayout, positionName, saveCustom, Scene, setPrefs, SIDE, usePrefs } from '../scenes';
 import { LAYOUTS } from '../stereo';
 import { BOTTOM, C, SCENE_COLORS } from '../theme';
 
@@ -97,6 +97,16 @@ export default function GlassesScreen() {
         <Chip label={`🕶 ${glassesLine}`} />
       </View>
       <Header title="Glasses" />
+
+      <Group>
+        <Stepper label="Canvas size (whole app)" value={prefs.canvasScale} display={`${Math.round(prefs.canvasScale * 100)}%`} step={CANVAS.step} min={CANVAS.min} max={CANVAS.max}
+          onChange={v => setPrefs({ canvasScale: v })} />
+        <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+          <T dim style={{ fontSize: 12, lineHeight: 17 }}>
+            Shrinks the whole app toward the middle, so nothing sits at the blurry edges of the glasses. Text keeps its size. Tap − until the edges look sharp.
+          </T>
+        </View>
+      </Group>
 
       {pc ? (
         <View style={[st.banner, { borderColor: '#2F5B3A' }]}>
