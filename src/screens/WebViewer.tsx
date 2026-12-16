@@ -8,13 +8,15 @@ import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
 import { onRightEdge, positionName, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
 import { C } from '../theme';
-import { addSite, hostOf, useSites } from '../web';
+import { addSite, hostOf, setWebOrientation, useSites, useWebOrientation } from '../web';
 
-const BAR = 52; // height of the toolbar strip at the top
+// Toolbar height: one row in landscape, two rows in portrait where the screen is narrow.
+const BAR_LANDSCAPE = 52;
+const BAR_PORTRAIT = 100;
 
 /**
- * A web page shown sideways on the glasses, like the video player. The page is laid out at full
- * size and then scaled, so in Side View it keeps its normal layout and just gets smaller.
+ * A web page on the glasses, in portrait or landscape (the user's choice). The page is laid out
+ * at full size and then scaled, so in Side View it keeps its normal layout and just gets smaller.
  * It shares the screen size and Side View settings with videos.
  */
 export default function WebViewer({ url, onClose }: { url: string; onClose: () => void }) {
@@ -22,6 +24,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const prefs = usePrefs();
   const side = prefs.sideView;
   const sites = useSites();
+  const orientation = useWebOrientation();
   // WebView<{}>: with no type argument its props come out empty under React 19's types.
   const web = useRef<WebView<{}>>(null);
   const source = useMemo(() => ({ uri: url }), [url]);
@@ -33,9 +36,9 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const saved = sites.some(s => s.url === nav.url);
 
   useEffect(() => {
-    void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-    return () => { void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP); };
-  }, []);
+    void ScreenOrientation.lockAsync(orientation === 'portrait' ? ScreenOrientation.OrientationLock.PORTRAIT_UP : ScreenOrientation.OrientationLock.LANDSCAPE);
+  }, [orientation]);
+  useEffect(() => () => { void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP); }, []);
 
   // Android back button: close the panel, then go back a page, then close the browser.
   useEffect(() => {
@@ -59,12 +62,39 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
     addSite(nav.url, nav.title);
     flash(`Saved ${nav.title || hostOf(nav.url)}`);
   };
+  const turn = () => setWebOrientation(orientation === 'portrait' ? 'landscape' : 'portrait');
 
+  // Lay out by the real screen shape, which follows the lock a moment after a switch.
+  const portrait = size.h > size.w;
+  const barH = portrait ? BAR_PORTRAIT : BAR_LANDSCAPE;
   // The page sits below the toolbar while it shows, so the toolbar never covers it.
-  const top = bar ? BAR : 0;
-  const area = { w: size.w, h: Math.max(0, size.h - top) };
+  const top = insets.top + (bar ? barH : 0);
+  const bottom = portrait ? insets.bottom : 0;
+  const area = { w: size.w, h: Math.max(0, size.h - top - bottom) };
   const f = size.w ? scaledFrame(area.w, area.h, prefs) : null;
   const panelOnLeft = side && onRightEdge(prefs.sidePosition);
+
+  const chips = (
+    <>
+      <Chip label={saved ? '★ Saved' : '☆ Save'} on={saved} onPress={save} />
+      <Chip label="Side View" on={side} onPress={toggleSide} />
+      <Chip label="Screen" on={panel} onPress={() => setPanel(p => !p)} />
+      <Chip label={orientation === 'portrait' ? '⟲ Landscape' : '⟲ Portrait'} onPress={turn} />
+    </>
+  );
+  const navRow = (
+    <>
+      <Round glyph="✕" size={36} onPress={onClose} label="Close" />
+      <Round glyph="‹" size={36} onPress={() => web.current?.goBack()} disabled={!nav.canGoBack} label="Back" />
+      <Round glyph="›" size={36} onPress={() => web.current?.goForward()} disabled={!nav.canGoForward} label="Forward" />
+      <Round glyph={nav.loading ? '…' : '↻'} size={36} onPress={() => web.current?.reload()} label="Reload" />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={st.title} numberOfLines={1}>{nav.title || hostOf(nav.url)}</Text>
+        <Text style={st.sub} numberOfLines={1}>{hostOf(nav.url)}{side ? ` · Side View, ${positionName(prefs.sidePosition).toLowerCase()}` : ''}</Text>
+      </View>
+    </>
+  );
+  const hide = <Round glyph="⌃" size={36} onPress={() => { setBar(false); setPanel(false); }} label="Hide toolbar" />;
 
   return (
     <View style={st.root} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -84,29 +114,27 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
       )}
 
       {bar ? (
-        <View style={[st.bar, { paddingLeft: insets.left + 10, paddingRight: insets.right + 10 }]}>
-          <Round glyph="✕" size={36} onPress={onClose} label="Close" />
-          <Round glyph="‹" size={36} onPress={() => web.current?.goBack()} disabled={!nav.canGoBack} label="Back" />
-          <Round glyph="›" size={36} onPress={() => web.current?.goForward()} disabled={!nav.canGoForward} label="Forward" />
-          <Round glyph={nav.loading ? '…' : '↻'} size={36} onPress={() => web.current?.reload()} label="Reload" />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={st.title} numberOfLines={1}>{nav.title || hostOf(nav.url)}</Text>
-            <Text style={st.sub} numberOfLines={1}>{hostOf(nav.url)}{side ? ` · Side View, ${positionName(prefs.sidePosition).toLowerCase()}` : ''}</Text>
+        portrait ? (
+          <View style={[st.bar, { top: insets.top, height: barH, paddingLeft: insets.left + 10, paddingRight: insets.right + 10 }]}>
+            <View style={st.row}>{navRow}{hide}</View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.row}>{chips}</ScrollView>
           </View>
-          <Chip label={saved ? '★ Saved' : '☆ Save'} on={saved} onPress={save} />
-          <Chip label="Side View" on={side} onPress={toggleSide} />
-          <Chip label="Screen" on={panel} onPress={() => setPanel(p => !p)} />
-          <Round glyph="⌃" size={36} onPress={() => { setBar(false); setPanel(false); }} label="Hide toolbar" />
-        </View>
+        ) : (
+          <View style={[st.bar, st.row, { top: insets.top, height: barH, paddingLeft: insets.left + 10, paddingRight: insets.right + 10 }]}>
+            {navRow}{chips}{hide}
+          </View>
+        )
       ) : (
-        <Pressable onPress={() => setBar(true)} accessibilityLabel="Show toolbar" style={[st.handle, { left: insets.left + 10 }]}>
+        <Pressable onPress={() => setBar(true)} accessibilityLabel="Show toolbar" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
           <Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>⌄ Menu</Text>
         </Pressable>
       )}
 
       {panel && (
-        <View style={[st.panel, { top: top + 6 }, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }]}>
-          <ScrollView contentContainerStyle={{ gap: 8 }}>
+        <View style={portrait
+          ? [st.panel, { left: 12, right: 12, bottom: insets.bottom + 10, maxHeight: '60%' }]
+          : [st.panel, { top: top + 6, bottom: 10, width: '40%' }, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }]}>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
             <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
               onChange={v => setPrefs({ screenScale: v, sideView: false })} />
             <Text style={st.panelTitle}>Side View</Text>
@@ -119,7 +147,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
         </View>
       )}
 
-      {notice && <View pointerEvents="none" style={st.notice}><Text style={{ color: C.text }}>{notice}</Text></View>}
+      {notice && <View pointerEvents="none" style={[st.notice, { top: top + 12 }]}><Text style={{ color: C.text }}>{notice}</Text></View>}
     </View>
   );
 }
@@ -127,12 +155,13 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
 const st = StyleSheet.create({
   root: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', zIndex: 100, elevation: 100 },
   sideFrame: { borderRadius: 10, overflow: 'hidden' },
-  bar: { position: 'absolute', top: 0, left: 0, right: 0, height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#111' },
+  bar: { position: 'absolute', left: 0, right: 0, justifyContent: 'center', gap: 6, backgroundColor: '#111' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: C.text, fontSize: 15, fontWeight: '700' },
   sub: { color: C.dim, fontSize: 11, marginTop: 1 },
-  handle: { position: 'absolute', top: 6, backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
-  panel: { position: 'absolute', bottom: 10, width: '40%', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 18, padding: 14 },
+  handle: { position: 'absolute', backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
+  panel: { position: 'absolute', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 18, padding: 14 },
   panelTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 6 },
   panelNote: { color: C.dim, fontSize: 13, marginTop: -4 },
-  notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
+  notice: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
 });

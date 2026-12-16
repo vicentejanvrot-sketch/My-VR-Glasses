@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn, Group, Header, Section, s as ui, T } from '../components/ui';
+import { Btn, Group, Header, Section, Segmented, s as ui, T } from '../components/ui';
 import { usePrefs, positionName } from '../scenes';
 import { BOTTOM, C } from '../theme';
-import { hostOf, openPage, removeSite, Site, toUrl, useSites } from '../web';
+import { hostOf, openPage, removeSite, setWebOrientation, Site, toUrl, useSites, useWebOrientation } from '../web';
 
 /**
  * Web apps inside My VR Glasses. iOS doesn't let one app shrink or move another app's picture,
@@ -12,6 +12,7 @@ import { hostOf, openPage, removeSite, Site, toUrl, useSites } from '../web';
 export default function WebScreen() {
   const sites = useSites();
   const prefs = usePrefs();
+  const orientation = useWebOrientation();
   const [text, setText] = useState('');
 
   const go = () => {
@@ -35,8 +36,12 @@ export default function WebScreen() {
           clearButtonMode="while-editing" style={st.input} />
         <Btn label="Go" on onPress={go} disabled={!text.trim()} />
       </View>
+
+      <Section title="Pages open in" />
+      <Segmented labels={['Portrait (easier to type)', 'Landscape (wider)']} value={orientation === 'portrait' ? 0 : 1}
+        onChange={i => setWebOrientation(i === 0 ? 'portrait' : 'landscape')} />
       <T dim style={{ fontSize: 12, marginTop: 8, lineHeight: 17 }}>
-        Pages open sideways on the glasses, like videos, and follow your screen size and Side View
+        You can also switch while a page is open. Pages follow Side View
         {prefs.sideView ? ` (now ${positionName(prefs.sidePosition).toLowerCase()})` : ''}. Sign-ins are kept for next time.
       </T>
 
