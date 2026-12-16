@@ -60,6 +60,7 @@ export function setWebOrientation(o: Orientation) { orientation = o; orientation
 export const usePageScale = () => useSyncExternalStore(cb => { scaleListeners.add(cb); return () => scaleListeners.delete(cb); }, () => pageScale);
 export function setPageScale(v: number) { pageScale = Math.min(1, Math.max(0.5, v)); scaleListeners.forEach(l => l()); persist(); }
 
+export const getOpenPage = () => page;
 export function openPage(url: string) { page = url; pageListeners.forEach(l => l()); }
 export function closePage() { page = null; pageListeners.forEach(l => l()); }
 

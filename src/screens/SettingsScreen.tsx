@@ -1,10 +1,10 @@
-import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { Group, Header, ListRow, Section, T } from '../components/ui';
 import { disconnect, useRemote } from '../remote/client';
 import { usePrefs } from '../scenes';
+import { checkForUpdate, fallbackReason, restartIntoUpdate, runningCode, updateDetail, UpdateStatus, useUpdateStatus } from '../updates';
 import { BOTTOM } from '../theme';
 
 /** App info, the library, and the optional link to the PC app. */
@@ -12,6 +12,8 @@ export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? '?';
   const r = useRemote();
   const prefs = usePrefs();
+  const update = useUpdateStatus();
+  const fallback = fallbackReason();
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: BOTTOM }}>
       <Header title="Settings" />
@@ -44,8 +46,21 @@ export default function SettingsScreen() {
       <Section title="About" />
       <Group>
         <ListRow label="My VR Glasses" value={version} />
-        <ListRow label="Update" value={`${Updates.channel || 'development'}${Updates.updateId ? ` · ${Updates.updateId.slice(0, 8)}` : ''}`} />
+        <ListRow label="Running" value={runningCode()} />
+        <ListRow glyph="⟳" label={update === 'ready' ? 'Restart to finish updating' : 'Check for updates'} value={STATUS[update]}
+          disabled={update === 'checking' || update === 'downloading' || update === 'off'}
+          onPress={() => (update === 'ready' ? restartIntoUpdate() : checkForUpdate())} />
       </Group>
+      <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4, lineHeight: 18 }}>
+        The app looks for updates when it opens and installs them straight away. If one is found while a video or page is open, it finishes the next time the app opens.
+      </T>
+      {update === 'error' && <T style={{ fontSize: 12, marginTop: 6, marginLeft: 4, color: '#FF6B6B' }}>Couldn't check for updates: {updateDetail()}</T>}
+      {fallback && <T style={{ fontSize: 12, marginTop: 6, marginLeft: 4, color: '#FF6B6B' }}>The last update didn't start, so the app is using its built-in code. Reason: {fallback}</T>}
     </ScrollView>
   );
 }
+
+const STATUS: Record<UpdateStatus, string> = {
+  idle: '', checking: 'Checking…', downloading: 'Downloading…', ready: 'Downloaded',
+  current: 'Up to date', error: "Couldn't check", off: 'Off in this build',
+};

@@ -6,6 +6,7 @@ import NowPlayingBar from './src/components/NowPlayingBar';
 import { initLibrary, rescan } from './src/library';
 import { closePlayer, usePlaying } from './src/playback';
 import { restorePairing } from './src/remote/client';
+import { checkForUpdate } from './src/updates';
 import { initPrefs } from './src/scenes';
 import GlassesScreen from './src/screens/GlassesScreen';
 import LibraryScreen from './src/screens/LibraryScreen';
@@ -26,8 +27,11 @@ export default function App() {
     void initLibrary();
     void initWeb();
     void restorePairing();
-    // Files copied in from Finder or the Files app appear when the app comes back to the front.
-    const sub = AppState.addEventListener('change', st => { if (st === 'active') void rescan(); });
+    // Pick up a new update right away instead of on a later restart.
+    void checkForUpdate(true);
+    // Files copied in from Finder or the Files app appear when the app comes back to the front;
+    // an update published meanwhile gets picked up too.
+    const sub = AppState.addEventListener('change', st => { if (st === 'active') { void rescan(); void checkForUpdate(true); } });
     return () => sub.remove();
   }, []);
 
