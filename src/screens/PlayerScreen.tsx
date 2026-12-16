@@ -3,8 +3,9 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DropGrid, useSideDrag } from '../components/SideDrag';
 import SidePicker from '../components/SidePicker';
 import { Btn, Chip, Round, Stepper, s as ui } from '../components/ui';
 import { effectiveLayout, find, LocalVideo, savePosition, toggleFavourite, update, useLibrary } from '../library';
@@ -118,16 +119,34 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
 
   const duration = player.duration || item.duration;
   const pic = pictureLayout(prefs);
+  // In Side View the small picture can be dragged to another spot; dropped in the middle it fills
+  // the screen again. A tap on it still shows or hides the buttons.
+  const wrapAt = useRef({ x: 0, y: 0, w: 0, h: 0 });
+  const boxAt = useRef({ x: 0, y: 0, w: 0, h: 0 });
+  const sideDrag = useSideDrag(() => {
+    const w = wrapAt.current, b = boxAt.current;
+    return b.w ? { cx: w.x + b.x + b.w / 2, cy: w.y + b.y + b.h / 2, W: w.w + 2 * w.x, H: w.h + 2 * w.y } : null;
+  }, prefs.sidePosition, `${side}-${prefs.sidePosition}-${prefs.sideScale}-${prefs.screenScale}`, () => (chrome ? setChrome(false) : poke()));
   return (
     <View style={st.root}>
         <StatusBar hidden />
         {/* One box for both modes, so the video keeps playing without a reload when Side View changes. */}
         <View style={pic.wrap} pointerEvents="none">
-          <View style={[pic.box, { overflow: 'hidden' }]}>
+          <Animated.View style={[pic.box, { overflow: 'hidden', transform: sideDrag.drag.getTranslateTransform() }]}>
             <VideoView player={player} style={cropStyle} contentFit={crop ? 'fill' : 'contain'} nativeControls={false} allowsPictureInPicture />
-          </View>
+          </Animated.View>
         </View>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (chrome ? setChrome(false) : poke())} />
+        {/* A see-through copy of the small picture on top, to press and drag it by. */}
+        {side && (
+          <View style={pic.wrap} pointerEvents="box-none"
+            onLayout={e => { const l = e.nativeEvent.layout; wrapAt.current = { x: l.x, y: l.y, w: l.width, h: l.height }; }}>
+            <Animated.View {...sideDrag.handlers} accessible accessibilityLabel="Small picture. Drag it to move it"
+              style={[pic.box, { transform: sideDrag.drag.getTranslateTransform() }]}
+              onLayout={e => { const l = e.nativeEvent.layout; boxAt.current = { x: l.x, y: l.y, w: l.width, h: l.height }; }} />
+          </View>
+        )}
+        <DropGrid target={sideDrag.target} />
 
         {notice && <View style={st.notice}><Text style={{ color: C.text, fontSize: 12 }}>{notice}</Text></View>}
 
@@ -178,7 +197,7 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
                   <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
                     onChange={v => setPrefs({ screenScale: v, sideView: false })} />
                   <Text style={[st.sheetTitle, { marginTop: 8 }]}>Side View</Text>
-                  <Text style={st.sheetNote}>Tap where you want the picture. Main puts it back in the centre. 3D videos show in 2D.</Text>
+                  <Text style={st.sheetNote}>Tap where you want the picture, or drag the small picture. Main puts it back in the centre. 3D videos show in 2D.</Text>
                   <SidePicker value={prefs.sidePosition} on={side}
                     onPick={k => setPrefs({ sideView: true, sidePosition: k })} onMain={() => setPrefs({ sideView: false })} />
                   <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}

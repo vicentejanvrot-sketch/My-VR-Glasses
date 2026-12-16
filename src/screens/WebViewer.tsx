@@ -1,9 +1,10 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
+import { DropGrid, Grip, GRIP_H, GRIP_W, useSideDrag } from '../components/SideDrag';
 import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
 import { setStatusHidden } from '../overlay';
@@ -135,6 +136,12 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const f = !size.w ? null
     : pageFull && side ? sideVideoFrame(area.w, area.h, prefs)
       : { ...scaledFrame(area.w, area.h, { ...prefs, screenScale: pageScale }), w: area.w, h: area.h };
+  // The small window's size on screen, and dragging it by its tab to another spot.
+  const boxW = f ? f.w * f.scale : 0, boxH = f ? f.h * f.scale : 0;
+  const sideDrag = useSideDrag(
+    () => (f ? { cx: f.x + boxW / 2, cy: f.y + boxH / 2, W: area.w, H: area.h } : null),
+    prefs.sidePosition, `${side}-${prefs.sidePosition}-${prefs.sideScale}-${pageFull}`,
+  );
   const panelOnLeft = side && onRightEdge(prefs.sidePosition);
   // While a video is in full screen its few buttons sit away from the Side View window.
   const picTop = side && prefs.sidePosition.startsWith('top');
@@ -169,8 +176,10 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
     <View style={st.root} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       <StatusBar hidden />
       {f && (
+        // Follows the finger while the small window is dragged.
+        <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top, width: area.w, height: area.h, transform: sideDrag.drag.getTranslateTransform() }}>
         <View style={[{
-          position: 'absolute', left: 0, top, width: f.w, height: f.h, transformOrigin: 'top left',
+          position: 'absolute', left: 0, top: 0, width: f.w, height: f.h, transformOrigin: 'top left',
           transform: [{ translateX: f.x }, { translateY: f.y }, { scale: f.scale }],
         }, side && st.sideFrame]}>
           <WebView<{}> ref={web} source={source} style={{ flex: 1, backgroundColor: '#000' }}
@@ -183,7 +192,12 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
             onMessage={e => { try { const m = JSON.parse(e.nativeEvent.data); if (m?.type === 'fullscreen') { setPageFull(!!m.on); setPanel(false); } } catch { /* not ours */ } }}
             onLoadStart={() => setPageFull(false)} />
         </View>
+        {side && !(pageFull && clean) && (
+          <Grip handlers={sideDrag.handlers} style={{ left: f.x + boxW / 2 - GRIP_W / 2, top: Math.max(0, f.y - GRIP_H / 2) }} />
+        )}
+        </Animated.View>
       )}
+      <DropGrid target={sideDrag.target} style={{ top, bottom: 'auto', height: area.h }} />
 
       {bar ? (
         portrait ? (
@@ -222,7 +236,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
             <Stepper label="Page size" value={pageScale} display={`${Math.round(pageScale * 100)}%`} step={0.05} min={0.5} max={1}
               onChange={v => { setPageScale(v); setPrefs({ sideView: false }); }} />
             <Text style={st.panelTitle}>Side View</Text>
-            <Text style={st.panelNote}>Tap where you want the page. Main puts it back in the centre.</Text>
+            <Text style={st.panelNote}>Tap where you want the page, or drag the small window by its tab. Main puts it back in the centre.</Text>
             <SidePicker value={prefs.sidePosition} on={side}
               onPick={k => setPrefs({ sideView: true, sidePosition: k })} onMain={() => setPrefs({ sideView: false })} />
             <Stepper label="Side View size" value={prefs.sideScale} display={`${Math.round(prefs.sideScale * 100)}%`} step={SIDE.step} min={SIDE.min} max={SIDE.max}
