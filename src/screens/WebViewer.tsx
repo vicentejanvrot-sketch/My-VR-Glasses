@@ -1,7 +1,7 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import SidePicker from '../components/SidePicker';
@@ -33,7 +33,22 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const [bar, setBar] = useState(true);
   const [panel, setPanel] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [keyboard, setKeyboard] = useState(0); // keyboard height while it shows
   const saved = sites.some(s => s.url === nav.url);
+
+  // Track the keyboard so the page can sit above it and the Hide keyboard button can show.
+  useEffect(() => {
+    const show = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hide = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const a = Keyboard.addListener(show, e => setKeyboard(e.endCoordinates.height));
+    const b = Keyboard.addListener(hide, () => setKeyboard(0));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  // The keyboard belongs to the page's text box, so blur that box to put the keyboard away.
+  const hideKeyboard = () => {
+    web.current?.injectJavaScript('if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); true;');
+    Keyboard.dismiss();
+  };
 
   useEffect(() => {
     void ScreenOrientation.lockAsync(orientation === 'portrait' ? ScreenOrientation.OrientationLock.PORTRAIT_UP : ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -69,7 +84,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const barH = portrait ? BAR_PORTRAIT : BAR_LANDSCAPE;
   // The page sits below the toolbar while it shows, so the toolbar never covers it.
   const top = insets.top + (bar ? barH : 0);
-  const bottom = portrait ? insets.bottom : 0;
+  // While the keyboard shows, the page ends above it, so what you type stays in view.
+  const bottom = keyboard > 0 ? keyboard : portrait ? insets.bottom : 0;
   const area = { w: size.w, h: Math.max(0, size.h - top - bottom) };
   const f = size.w ? scaledFrame(area.w, area.h, prefs) : null;
   const panelOnLeft = side && onRightEdge(prefs.sidePosition);
@@ -147,6 +163,12 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
         </View>
       )}
 
+      {keyboard > 0 && (
+        <Pressable onPress={hideKeyboard} accessibilityLabel="Hide keyboard" style={[st.keyboardBtn, { bottom: keyboard + 8, right: insets.right + 12 }]}>
+          <Text style={{ color: C.onAccent, fontSize: 14, fontWeight: '700' }}>⌨︎ Hide keyboard</Text>
+        </Pressable>
+      )}
+
       {notice && <View pointerEvents="none" style={[st.notice, { top: top + 12 }]}><Text style={{ color: C.text }}>{notice}</Text></View>}
     </View>
   );
@@ -163,5 +185,6 @@ const st = StyleSheet.create({
   panel: { position: 'absolute', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 18, padding: 14 },
   panelTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 6 },
   panelNote: { color: C.dim, fontSize: 13, marginTop: -4 },
+  keyboardBtn: { position: 'absolute', backgroundColor: C.accent, borderRadius: 18, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
   notice: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
 });
