@@ -16,6 +16,9 @@ const STARTERS: Site[] = [
   { id: 'my-feeds', title: 'My Feeds', url: 'https://webapp.myfeeds.ca/' },
   { id: 'gmail', title: 'Gmail', url: 'https://mail.google.com' },
   { id: 'youtube', title: 'YouTube', url: 'https://m.youtube.com' },
+  { id: 'netflix', title: 'Netflix', url: 'https://www.netflix.com' },
+  { id: 'spotify', title: 'Spotify', url: 'https://open.spotify.com' },
+  { id: 'ge', title: 'GE', url: 'https://ge.globo.com' },
 ];
 /** Starters the first browser build already offered, for lists saved before this was tracked. */
 const FIRST_STARTERS = ['travel-one', 'gmail'];
