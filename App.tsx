@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import NowPlayingBar from './src/components/NowPlayingBar';
 import StatusRow from './src/components/StatusRow';
 import { initLibrary, rescan } from './src/library';
+import { useStatusHidden } from './src/overlay';
 import { closePlayer, usePlaying } from './src/playback';
 import { restorePairing } from './src/remote/client';
 import { checkForUpdate } from './src/updates';
@@ -58,6 +59,7 @@ export default function App() {
 function Canvas({ children }: { children: React.ReactNode }) {
   const c = usePrefs().canvasScale ?? 1;
   const small = c < 1;
+  const statusHidden = useStatusHidden(); // the eye button over a full-screen video hid it
   const win = useSafeAreaInsets(); // the whole screen's notch and island
   const { width, height } = useWindowDimensions();
   const insetX = ((1 - c) / 2) * width;
@@ -66,7 +68,7 @@ function Canvas({ children }: { children: React.ReactNode }) {
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={{ position: 'absolute', left: insetX, right: insetX, top: insetY, bottom: insetY, overflow: 'hidden', borderRadius: small ? 14 : 0 }}>
         {/* Keep the row clear of the island or notch where the canvas still overlaps it. */}
-        {small && <StatusRow padTop={Math.max(0, win.top - insetY)} padLeft={Math.max(14, win.left - insetX + 10)} padRight={Math.max(14, win.right - insetX + 10)} />}
+        {small && !statusHidden && <StatusRow padTop={Math.max(0, win.top - insetY)} padLeft={Math.max(14, win.left - insetX + 10)} padRight={Math.max(14, win.right - insetX + 10)} />}
         <View style={{ flex: 1 }}>{children}</View>
       </View>
       <StatusBar hidden={small} />

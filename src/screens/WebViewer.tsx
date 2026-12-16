@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
+import { setStatusHidden } from '../overlay';
 import { CANVAS, onRightEdge, positionName, Prefs, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
 import { C } from '../theme';
 import { addSite, hostOf, removeSite, setPageScale, setWebOrientation, usePageScale, useSites, useWebOrientation } from '../web';
@@ -58,6 +59,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const [notice, setNotice] = useState<string | null>(null);
   const [keyboard, setKeyboard] = useState(0); // keyboard height while it shows
   const [pageFull, setPageFull] = useState(false); // the page has something in full screen
+  const [clean, setClean] = useState(false); // over a full-screen video, only the eye button shows
   const savedSite = sites.find(s => s.url === nav.url);
   const saved = !!savedSite;
 
@@ -81,6 +83,10 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
     void ScreenOrientation.lockAsync(portraitNow ? ScreenOrientation.OrientationLock.PORTRAIT_UP : ScreenOrientation.OrientationLock.LANDSCAPE);
   }, [orientation, pageFull]);
   const exitFullscreen = () => web.current?.injectJavaScript(EXIT_FULLSCREEN_JS);
+  // The eye button also hides the time, Wi-Fi and battery row, but only while the video is full screen.
+  useEffect(() => { setStatusHidden(pageFull && clean); }, [pageFull, clean]);
+  useEffect(() => () => setStatusHidden(false), []);
+  const toggleClean = () => { setClean(c => !c); setPanel(false); };
   useEffect(() => () => { void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP); }, []);
 
   // Android back button: close the panel, then go back a page, then close the browser.
@@ -191,10 +197,16 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
           </View>
         )
       ) : pageFull ? (
-        <View style={[st.fullControls, ...controlsAt]}>
-          <Pill label="✕ Exit full screen" onPress={exitFullscreen} />
-          <Pill label="Side View" on={side} onPress={toggleSide} />
-          <Pill label="Screen" on={panel} onPress={() => setPanel(p => !p)} />
+        // Anchored on the right, the row runs the other way so the eye stays in the corner.
+        <View style={[st.fullControls, ...controlsAt, picLeft && { flexDirection: 'row-reverse' }]}>
+          <EyeButton crossed={clean} onPress={toggleClean} />
+          {!clean && (
+            <>
+              <Pill label="✕ Exit full screen" onPress={exitFullscreen} />
+              <Pill label="Side View" on={side} onPress={toggleSide} />
+              <Pill label="Screen" on={panel} onPress={() => setPanel(p => !p)} />
+            </>
+          )}
         </View>
       ) : (
         <Pressable onPress={() => setBar(true)} accessibilityLabel="Show toolbar" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
@@ -202,7 +214,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
         </Pressable>
       )}
 
-      {panel && (
+      {panel && !(pageFull && clean) && (
         <View style={portrait
           ? [st.panel, { left: 12, right: 12, bottom: insets.bottom + (pageFull && picTop ? 48 : 10), maxHeight: '60%' }]
           : [st.panel, panelSpan, { width: '40%' }, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }]}>
@@ -242,6 +254,21 @@ function Pill({ label, on, onPress }: { label: string; on?: boolean; onPress: ()
   );
 }
 
+/**
+ * The eye over a full-screen video: open, everything shows; crossed out, only this button shows,
+ * so nothing but the video is in view.
+ */
+function EyeButton({ crossed, onPress }: { crossed: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button"
+      accessibilityLabel={crossed ? 'Show time, battery and buttons' : 'Hide time, battery and buttons'}
+      style={[st.eyeBtn, crossed && { opacity: 0.75 }]}>
+      <View style={st.eye}><View style={st.pupil} /></View>
+      {crossed && <View style={st.slash} />}
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
   root: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', zIndex: 100, elevation: 100 },
   sideFrame: { borderRadius: 10, overflow: 'hidden' },
@@ -252,6 +279,10 @@ const st = StyleSheet.create({
   handle: { position: 'absolute', backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
   fullControls: { position: 'absolute', flexDirection: 'row', gap: 8 },
   pill: { backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
+  eyeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(44,44,46,0.9)', alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 18, height: 11, borderRadius: 9, borderWidth: 1.8, borderColor: C.text, alignItems: 'center', justifyContent: 'center' },
+  pupil: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: C.text },
+  slash: { position: 'absolute', width: 4, height: 22, borderRadius: 2, backgroundColor: C.text, borderLeftWidth: 1, borderRightWidth: 1, borderColor: 'rgb(44,44,46)', transform: [{ rotate: '45deg' }] },
   panel: { position: 'absolute', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 18, padding: 14 },
   panelTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 6 },
   panelNote: { color: C.dim, fontSize: 13, marginTop: -4 },
