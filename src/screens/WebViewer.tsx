@@ -8,7 +8,7 @@ import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
 import { onRightEdge, positionName, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
 import { C } from '../theme';
-import { addSite, hostOf, setWebOrientation, useSites, useWebOrientation } from '../web';
+import { addSite, hostOf, setPageScale, setWebOrientation, usePageScale, useSites, useWebOrientation } from '../web';
 
 // Toolbar height: one row in landscape, two rows in portrait where the screen is narrow.
 const BAR_LANDSCAPE = 52;
@@ -17,7 +17,7 @@ const BAR_PORTRAIT = 100;
 /**
  * A web page on the glasses, in portrait or landscape (the user's choice). The page is laid out
  * at full size and then scaled, so in Side View it keeps its normal layout and just gets smaller.
- * It shares the screen size and Side View settings with videos.
+ * It shares Side View with videos but has its own page size.
  */
 export default function WebViewer({ url, onClose }: { url: string; onClose: () => void }) {
   const insets = useSafeAreaInsets();
@@ -25,6 +25,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const side = prefs.sideView;
   const sites = useSites();
   const orientation = useWebOrientation();
+  const pageScale = usePageScale();
   // WebView<{}>: with no type argument its props come out empty under React 19's types.
   const web = useRef<WebView<{}>>(null);
   const source = useMemo(() => ({ uri: url }), [url]);
@@ -87,7 +88,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   // While the keyboard shows, the page ends above it, so what you type stays in view.
   const bottom = keyboard > 0 ? keyboard : portrait ? insets.bottom : 0;
   const area = { w: size.w, h: Math.max(0, size.h - top - bottom) };
-  const f = size.w ? scaledFrame(area.w, area.h, prefs) : null;
+  const f = size.w ? scaledFrame(area.w, area.h, { ...prefs, screenScale: pageScale }) : null;
   const panelOnLeft = side && onRightEdge(prefs.sidePosition);
 
   const chips = (
@@ -151,8 +152,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
           ? [st.panel, { left: 12, right: 12, bottom: insets.bottom + 10, maxHeight: '60%' }]
           : [st.panel, { top: top + 6, bottom: 10, width: '40%' }, panelOnLeft ? { left: insets.left + 12 } : { right: insets.right + 12 }]}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
-            <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
-              onChange={v => setPrefs({ screenScale: v, sideView: false })} />
+            <Stepper label="Page size" value={pageScale} display={`${Math.round(pageScale * 100)}%`} step={0.05} min={0.5} max={1}
+              onChange={v => { setPageScale(v); setPrefs({ sideView: false }); }} />
             <Text style={st.panelTitle}>Side View</Text>
             <Text style={st.panelNote}>Tap where you want the page. Main puts it back in the centre.</Text>
             <SidePicker value={prefs.sidePosition} on={side}

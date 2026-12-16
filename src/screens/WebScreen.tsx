@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn, Group, Header, Section, Segmented, s as ui, T } from '../components/ui';
+import { Btn, Group, Header, Section, Segmented, Stepper, s as ui, T } from '../components/ui';
 import { usePrefs, positionName } from '../scenes';
 import { BOTTOM, C } from '../theme';
-import { hostOf, openPage, removeSite, setWebOrientation, Site, toUrl, useSites, useWebOrientation } from '../web';
+import { hostOf, openPage, removeSite, setPageScale, setWebOrientation, Site, toUrl, usePageScale, useSites, useWebOrientation } from '../web';
 
 /**
  * Web apps inside My VR Glasses. iOS doesn't let one app shrink or move another app's picture,
@@ -13,6 +13,7 @@ export default function WebScreen() {
   const sites = useSites();
   const prefs = usePrefs();
   const orientation = useWebOrientation();
+  const pageScale = usePageScale();
   const [text, setText] = useState('');
 
   const go = () => {
@@ -40,6 +41,10 @@ export default function WebScreen() {
       <Section title="Pages open in" />
       <Segmented labels={['Portrait (easier to type)', 'Landscape (wider)']} value={orientation === 'portrait' ? 0 : 1}
         onChange={i => setWebOrientation(i === 0 ? 'portrait' : 'landscape')} />
+      <Group>
+        <Stepper label="Page size" value={pageScale} display={`${Math.round(pageScale * 100)}%`} step={0.05} min={0.5} max={1}
+          onChange={setPageScale} />
+      </Group>
       <T dim style={{ fontSize: 12, marginTop: 8, lineHeight: 17 }}>
         You can also switch while a page is open. Pages follow Side View
         {prefs.sideView ? ` (now ${positionName(prefs.sidePosition).toLowerCase()})` : ''}. Sign-ins are kept for next time.
