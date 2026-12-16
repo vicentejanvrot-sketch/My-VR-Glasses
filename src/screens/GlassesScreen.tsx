@@ -65,10 +65,11 @@ export default function GlassesScreen() {
           <SceneTile key={s.id} s={s} phone={!pc} color={SCENE_COLORS[i % SCENE_COLORS.length]} selected={prefs.sceneId === s.id}
             onPress={() => { applyScene(s); done(s.name); }} onLong={() => removeScene(s)} />
         ))}
+        {/* Laid out like the scene tiles, with the same size and spacing. */}
         <Pressable onPress={newScene} style={({ pressed }) => [st.tile, st.custom, pressed && { opacity: 0.7 }]}>
-          <Text style={{ color: C.dim, fontSize: 26 }}>＋</Text>
-          <Text style={{ color: C.text, fontSize: 13, fontWeight: '600', marginTop: 6 }}>Custom scene</Text>
-          <Text style={{ color: C.dim, fontSize: 10, marginTop: 2 }}>Save what you have now</Text>
+          <View style={st.glyphBox}><Text style={[st.glyph, { color: C.dim }]}>＋</Text></View>
+          <Text style={st.tileName} numberOfLines={1}>Custom scene</Text>
+          <Text style={[st.tileDetail, { color: C.dim }]} numberOfLines={1}>Save what's set now</Text>
         </Pressable>
       </View>
       {prefs.custom.length > 0 && <T dim style={{ fontSize: 10, marginTop: 8 }}>Touch and hold one of your own scenes to delete it.</T>}
@@ -370,23 +371,27 @@ function SceneTile({ s, phone, color, selected, onPress, onLong }: {
     <Pressable onPress={onPress} onLongPress={onLong} style={({ pressed }) => [st.tile, { backgroundColor: color }, pressed && { opacity: 0.8 }]}>
       {/* A darker lower half stands in for the PC's gradient. */}
       <View style={st.shade} />
-      <Text style={{ fontSize: 24 }}>{s.glyph}</Text>
+      <View style={st.glyphBox}><Text style={st.glyph}>{s.glyph}</Text></View>
       <Text style={st.tileName} numberOfLines={1}>{s.name}</Text>
       <Text style={st.tileDetail} numberOfLines={1}>{phone ? `${Math.round(s.screenScale * 100)}% screen` : detail(s)}</Text>
-      {selected && <View style={st.check}><Text style={{ color: color, fontWeight: '900', fontSize: 13 }}>✓</Text></View>}
+      {selected && <View style={st.check}><Text style={{ color: color, fontWeight: '900', fontSize: 12 }}>✓</Text></View>}
     </Pressable>
   );
 }
 
 const st = StyleSheet.create({
   h2: { color: C.text, fontSize: 19, fontWeight: '700', marginTop: 14 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  tile: { width: '48.5%', height: 118, borderRadius: 16, padding: 14, justifyContent: 'flex-end', overflow: 'hidden' },
+  // Two tiles per row: each takes just under half the width and the space between goes in the middle.
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 },
+  tile: { width: '48.5%', height: 96, borderRadius: 14, padding: 12, justifyContent: 'flex-end', overflow: 'hidden' },
+  glyphBox: { height: 26, justifyContent: 'center' },
+  glyph: { fontSize: 20 },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%', backgroundColor: 'rgba(0,0,0,0.22)' },
-  tileName: { color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 8 },
+  tileName: { color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 6 },
   tileDetail: { color: 'rgba(255,255,255,0.85)', fontSize: 10, marginTop: 2 },
-  check: { position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  custom: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A', alignItems: 'center', justifyContent: 'center' },
+  check: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  // The dashed border sits inside the tile, so its padding is 1.5 less to line up with the others.
+  custom: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A', padding: 10.5 },
   label: { color: C.dim, fontSize: 11 },
   stage: { aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 14, borderWidth: 1, borderColor: '#3A3A3C', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 12, marginTop: 10, borderWidth: 1 },
