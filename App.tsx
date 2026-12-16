@@ -124,5 +124,5 @@ const st = StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 30, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: '#3A3A3C' },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 24 },
   icon: { fontSize: 18 },
-  tabText: { fontSize: 9, marginTop: 2, fontWeight: '500' },
+  tabText: { fontSize: 9, marginTop: 2, fontWeight: '500', textAlign: 'center' },
 });
