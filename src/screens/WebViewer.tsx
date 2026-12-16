@@ -9,6 +9,7 @@ import { Chip, Round, Stepper } from '../components/ui';
 import { CANVAS, onRightEdge, positionName, scaledFrame, setPrefs, SIDE, usePrefs } from '../scenes';
 import { C } from '../theme';
 import { addSite, hostOf, setPageScale, setWebOrientation, usePageScale, useSites, useWebOrientation } from '../web';
+import { EXIT_FULLSCREEN_JS, FULLSCREEN_JS } from '../webFullscreen';
 
 // Toolbar height: one row in landscape, two rows in portrait where the screen is narrow.
 const BAR_LANDSCAPE = 52;
@@ -31,10 +32,11 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   const source = useMemo(() => ({ uri: url }), [url]);
   const [nav, setNav] = useState({ url, title: '', canGoBack: false, canGoForward: false, loading: true });
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [bar, setBar] = useState(true);
+  const [toolbar, setBar] = useState(true);
   const [panel, setPanel] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [keyboard, setKeyboard] = useState(0); // keyboard height while it shows
+  const [pageFull, setPageFull] = useState(false); // the page has something in full screen
   const saved = sites.some(s => s.url === nav.url);
 
   // Track the keyboard so the page can sit above it and the Hide keyboard button can show.
@@ -51,21 +53,25 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
     Keyboard.dismiss();
   };
 
+  // A video in full screen turns the view sideways; leaving full screen goes back to the chosen way.
   useEffect(() => {
-    void ScreenOrientation.lockAsync(orientation === 'portrait' ? ScreenOrientation.OrientationLock.PORTRAIT_UP : ScreenOrientation.OrientationLock.LANDSCAPE);
-  }, [orientation]);
+    const portraitNow = orientation === 'portrait' && !pageFull;
+    void ScreenOrientation.lockAsync(portraitNow ? ScreenOrientation.OrientationLock.PORTRAIT_UP : ScreenOrientation.OrientationLock.LANDSCAPE);
+  }, [orientation, pageFull]);
+  const exitFullscreen = () => web.current?.injectJavaScript(EXIT_FULLSCREEN_JS);
   useEffect(() => () => { void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP); }, []);
 
   // Android back button: close the panel, then go back a page, then close the browser.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (panel) setPanel(false);
+      if (pageFull) exitFullscreen();
+      else if (panel) setPanel(false);
       else if (nav.canGoBack) web.current?.goBack();
       else onClose();
       return true;
     });
     return () => sub.remove();
-  }, [panel, nav.canGoBack]);
+  }, [panel, nav.canGoBack, pageFull]);
 
   function flash(t: string) { setNotice(t); setTimeout(() => setNotice(n => (n === t ? null : n)), 3000); }
 
@@ -82,6 +88,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
 
   // Lay out by the real screen shape, which follows the lock a moment after a switch.
   const portrait = size.h > size.w;
+  // The toolbar steps aside while the page has a video in full screen.
+  const bar = toolbar && !pageFull;
   const barH = portrait ? BAR_PORTRAIT : BAR_LANDSCAPE;
   // The page sits below the toolbar while it shows, so the toolbar never covers it.
   const top = insets.top + (bar ? barH : 0);
@@ -126,7 +134,10 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
             allowsBackForwardNavigationGestures allowsInlineMediaPlayback setSupportMultipleWindows={false}
             // Some sign-in pages refuse browsers that don't say they're Safari.
             applicationNameForUserAgent="Version/18.0 Mobile/15E148 Safari/604.1"
-            automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" />
+            automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
+            injectedJavaScriptBeforeContentLoaded={FULLSCREEN_JS}
+            onMessage={e => { try { const m = JSON.parse(e.nativeEvent.data); if (m?.type === 'fullscreen') { setPageFull(!!m.on); setPanel(false); } } catch { /* not ours */ } }}
+            onLoadStart={() => setPageFull(false)} />
         </View>
       )}
 
@@ -141,6 +152,10 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
             {navRow}{chips}{hide}
           </View>
         )
+      ) : pageFull ? (
+        <Pressable onPress={exitFullscreen} accessibilityLabel="Exit full screen" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
+          <Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>✕ Exit full screen</Text>
+        </Pressable>
       ) : (
         <Pressable onPress={() => setBar(true)} accessibilityLabel="Show toolbar" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
           <Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>⌄ Menu</Text>
