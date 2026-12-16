@@ -1,8 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import NowPlayingBar from './src/components/NowPlayingBar';
+import StatusRow from './src/components/StatusRow';
 import { initLibrary, rescan } from './src/library';
 import { closePlayer, usePlaying } from './src/playback';
 import { restorePairing } from './src/remote/client';
@@ -36,28 +37,39 @@ export default function App() {
   }, []);
 
   return (
-    <Canvas>
-      <SafeAreaProvider>
-        <StatusBar style="light" />
-        <Shell />
-      </SafeAreaProvider>
-    </Canvas>
+    <SafeAreaProvider>
+      <Canvas>
+        {/* A second provider measures the safe area inside the canvas, for the app's own screens. */}
+        <SafeAreaProvider>
+          <StatusBar style="light" />
+          <Shell />
+        </SafeAreaProvider>
+      </Canvas>
+    </SafeAreaProvider>
   );
 }
 
 /**
  * Canvas size: the whole app, players included, sits in a smaller centred area with black
  * around it, so nothing is at the glasses' blurry outer edge. The app lays itself out in that
- * area, so text keeps its size. The safe area is measured inside it.
+ * area, so text keeps its size. While the canvas is smaller than the screen, iOS's own status bar
+ * (time, Wi-Fi, battery at the very edge) is hidden and the app shows its own inside the canvas.
  */
 function Canvas({ children }: { children: React.ReactNode }) {
   const c = usePrefs().canvasScale ?? 1;
-  const inset = `${Math.round((1 - c) * 500) / 10}%` as const;
+  const small = c < 1;
+  const win = useSafeAreaInsets(); // the whole screen's notch and island
+  const { width, height } = useWindowDimensions();
+  const insetX = ((1 - c) / 2) * width;
+  const insetY = ((1 - c) / 2) * height;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={{ position: 'absolute', left: inset, right: inset, top: inset, bottom: inset, overflow: 'hidden', borderRadius: c < 1 ? 14 : 0 }}>
-        {children}
+      <View style={{ position: 'absolute', left: insetX, right: insetX, top: insetY, bottom: insetY, overflow: 'hidden', borderRadius: small ? 14 : 0 }}>
+        {/* Keep the row clear of the island or notch where the canvas still overlaps it. */}
+        {small && <StatusRow padTop={Math.max(0, win.top - insetY)} padLeft={Math.max(14, win.left - insetX + 10)} padRight={Math.max(14, win.right - insetX + 10)} />}
+        <View style={{ flex: 1 }}>{children}</View>
       </View>
+      <StatusBar hidden={small} />
     </View>
   );
 }
