@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
+import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import { DropGrid, Grip, GRIP_H, GRIP_W, useSideDrag } from '../components/SideDrag';
 import SidePicker from '../components/SidePicker';
 import { Chip, Round, Stepper } from '../components/ui';
@@ -19,6 +20,10 @@ const BAR_PORTRAIT = 100;
 // Gap from the screen edges in Side View, the same as for videos.
 const EDGE_X = 0.05;
 const EDGE_Y = 0.07;
+
+// Addresses this browser opens itself. Anything else (nflx://, spotify:, the App Store) would open
+// another app, so it's stopped instead.
+const WEB_ADDRESS = /^(https?|about|data|blob):/i;
 
 const onLeftEdge = (pos: Prefs['sidePosition']) => pos === 'topLeft' || pos === 'left' || pos === 'bottomLeft';
 
@@ -121,6 +126,21 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
   };
   const turn = () => setWebOrientation(orientation === 'portrait' ? 'landscape' : 'portrait');
 
+  // Everything stays in this browser, never in the site's own app. A page that tries to open its
+  // app is stopped. A tapped link to another site could also open that site's app (iOS universal
+  // links), so the browser loads that link itself instead, which iOS never hands to an app.
+  const onRequest = (req: ShouldStartLoadRequest) => {
+    if (!WEB_ADDRESS.test(req.url)) {
+      if (req.isTopFrame) flash('Stayed in the browser instead of opening an app');
+      return false;
+    }
+    if (Platform.OS === 'ios' && req.isTopFrame && req.navigationType === 'click' && hostOf(req.url) !== hostOf(nav.url)) {
+      web.current?.injectJavaScript(`window.location.assign(${JSON.stringify(req.url)}); true;`);
+      return false;
+    }
+    return true;
+  };
+
   // Lay out by the real screen shape, which follows the lock a moment after a switch.
   const portrait = size.h > size.w;
   // The toolbar steps aside while the page has a video in full screen.
@@ -188,6 +208,8 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
             // Some sign-in pages refuse browsers that don't say they're Safari.
             applicationNameForUserAgent="Version/18.0 Mobile/15E148 Safari/604.1"
             automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
+            // Every address passes here, so none is handed to another app; onRequest decides instead.
+            originWhitelist={['*']} onShouldStartLoadWithRequest={onRequest}
             injectedJavaScriptBeforeContentLoaded={FULLSCREEN_JS}
             onMessage={e => { try { const m = JSON.parse(e.nativeEvent.data); if (m?.type === 'fullscreen') { setPageFull(!!m.on); setPanel(false); } } catch { /* not ours */ } }}
             onLoadStart={() => setPageFull(false)} />
