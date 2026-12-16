@@ -70,7 +70,7 @@ function Controls() {
       <T dim>{r.status === 'connected' ? (s?.glassesConnected ? `Glasses: ${s.glassesName} · ${s.outputStereo ? '3D mode' : '2D mode'}` : 'Glasses not found on the PC') : r.error ?? 'Connecting…'}</T>
 
       <Card>
-        <T style={{ fontWeight: '600', fontSize: 17 }} numberOfLines={1}>{s?.open ? s.title : 'Nothing playing'}</T>
+        <T style={{ fontWeight: '600', fontSize: 15 }} numberOfLines={1}>{s?.open ? s.title : 'Nothing playing'}</T>
         <Seek position={s?.position ?? 0} duration={s?.duration ?? 0} onSeek={t => send({ cmd: 'seekTo', value: t })} />
         <View style={[ui.row, { justifyContent: 'center', gap: 12, marginTop: 4 }]}>
           <Round glyph="«" size={42} label="Back 5 minutes" onPress={() => send({ cmd: 'seekBy', value: -300 })} />
@@ -83,7 +83,7 @@ function Controls() {
           <Chip label="⟲ Bring the screen back" onPress={() => send({ cmd: 'recenter' })} style={{ backgroundColor: C.raised }} />
           <Chip label="■ Stop" onPress={() => send({ cmd: 'stop' })} style={{ backgroundColor: C.raised }} />
         </View>
-        {s?.notice ? <T style={{ color: C.warn, marginTop: 8, fontSize: 13 }}>{s.notice}</T> : null}
+        {s?.notice ? <T style={{ color: C.warn, marginTop: 8, fontSize: 11 }}>{s.notice}</T> : null}
       </Card>
 
       {s && <ScreenCard />}
@@ -171,13 +171,13 @@ function ScreenCard() {
 
 const st = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingBottom: BOTTOM },
-  h1: { fontSize: 20, fontWeight: '700', marginTop: 6, marginBottom: 4 },
+  h1: { fontSize: 18, fontWeight: '700', marginTop: 6, marginBottom: 4 },
   camera: { height: 320, borderRadius: 16, overflow: 'hidden', marginTop: 16 },
-  input: { backgroundColor: C.raised, color: C.text, borderRadius: 10, padding: 12, fontSize: 17 },
+  input: { backgroundColor: C.raised, color: C.text, borderRadius: 10, padding: 12, fontSize: 15 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   item: { width: '48%', backgroundColor: C.card, borderRadius: 14, overflow: 'hidden' },
   thumb: { width: '100%', aspectRatio: 16 / 9 },
   progress: { height: 3, backgroundColor: C.accent },
-  itemTitle: { color: C.text, fontSize: 14, paddingHorizontal: 10, paddingTop: 8 },
-  itemMeta: { color: C.dim, fontSize: 12, paddingHorizontal: 10, paddingBottom: 8 },
+  itemTitle: { color: C.text, fontSize: 12, paddingHorizontal: 10, paddingTop: 8 },
+  itemMeta: { color: C.dim, fontSize: 10, paddingHorizontal: 10, paddingBottom: 8 },
 });

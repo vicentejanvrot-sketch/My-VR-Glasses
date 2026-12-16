@@ -62,9 +62,9 @@ const time = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#000' },
-  time: { color: C.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  time: { color: C.text, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  small: { color: C.text, fontSize: 12, fontWeight: '600' },
+  small: { color: C.text, fontSize: 10, fontWeight: '600' },
   battery: { width: 24, height: 12, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', padding: 1, justifyContent: 'center', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 1.5 },
   bolt: { position: 'absolute', alignSelf: 'center', fontSize: 9, color: '#000', fontWeight: '900' },

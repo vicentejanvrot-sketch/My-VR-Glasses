@@ -129,7 +129,7 @@ export default function PlayerScreen({ video, onClose }: { video: LocalVideo; on
         </View>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (chrome ? setChrome(false) : poke())} />
 
-        {notice && <View style={st.notice}><Text style={{ color: C.text }}>{notice}</Text></View>}
+        {notice && <View style={st.notice}><Text style={{ color: C.text, fontSize: 12 }}>{notice}</Text></View>}
 
         {chrome && (
           <>
@@ -229,16 +229,16 @@ export function Seek({ position, duration, onSeek }: { position: number; duratio
 const st = StyleSheet.create({
   root: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', zIndex: 100, elevation: 100 },
   top: { position: 'absolute', top: 10, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { color: C.text, fontSize: 17, fontWeight: '700' },
-  sub: { color: C.dim, fontSize: 12, marginTop: 1 },
+  title: { color: C.text, fontSize: 15, fontWeight: '700' },
+  sub: { color: C.dim, fontSize: 10, marginTop: 1 },
   transport: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  sheetTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginBottom: 4 },
-  sheetNote: { color: C.dim, fontSize: 13, marginTop: -4, marginBottom: 2 },
+  sheetTitle: { color: C.text, fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  sheetNote: { color: C.dim, fontSize: 11, marginTop: -4, marginBottom: 2 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', paddingTop: 12 },
   bar: { height: 22, justifyContent: 'center' },
   rail: { height: 4, backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, backgroundColor: C.accent, borderRadius: 2 },
-  time: { color: C.dim, fontSize: 12, fontVariant: ['tabular-nums'] },
+  time: { color: C.dim, fontSize: 10, fontVariant: ['tabular-nums'] },
   notice: { position: 'absolute', top: 70, alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
   sheetBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, width: '64%', maxHeight: '85%' },

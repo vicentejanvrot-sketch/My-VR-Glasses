@@ -57,7 +57,7 @@ export default function GlassesScreen() {
   const sceneTiles = (
     <>
       <Text style={st.h2}>Ready-made scenes</Text>
-      <T dim style={{ fontSize: 13, marginTop: 2 }}>
+      <T dim style={{ fontSize: 11, marginTop: 2 }}>
         One tap sets the screen size{pc ? ' here and on the PC' : ''}.
       </T>
       <View style={st.tiles}>
@@ -67,11 +67,11 @@ export default function GlassesScreen() {
         ))}
         <Pressable onPress={newScene} style={({ pressed }) => [st.tile, st.custom, pressed && { opacity: 0.7 }]}>
           <Text style={{ color: C.dim, fontSize: 26 }}>＋</Text>
-          <Text style={{ color: C.text, fontSize: 15, fontWeight: '600', marginTop: 6 }}>Custom scene</Text>
-          <Text style={{ color: C.dim, fontSize: 12, marginTop: 2 }}>Save what you have now</Text>
+          <Text style={{ color: C.text, fontSize: 13, fontWeight: '600', marginTop: 6 }}>Custom scene</Text>
+          <Text style={{ color: C.dim, fontSize: 10, marginTop: 2 }}>Save what you have now</Text>
         </Pressable>
       </View>
-      {prefs.custom.length > 0 && <T dim style={{ fontSize: 12, marginTop: 8 }}>Touch and hold one of your own scenes to delete it.</T>}
+      {prefs.custom.length > 0 && <T dim style={{ fontSize: 10, marginTop: 8 }}>Touch and hold one of your own scenes to delete it.</T>}
     </>
   );
 
@@ -82,7 +82,7 @@ export default function GlassesScreen() {
         <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
           <Segmented labels={['3D view (glasses in 3D)', '2D view (one eye)']} value={prefs.eyeView === 'both' ? 0 : 1}
             onChange={i => { setPrefs({ eyeView: i === 0 ? 'both' : 'left' }); local(i === 0 ? '3D view' : '2D view'); }} />
-          <T dim style={{ fontSize: 12, marginTop: 8 }}>
+          <T dim style={{ fontSize: 10, marginTop: 8 }}>
             3D view sends side-by-side videos as they are, so the glasses' 3D mode gives each eye its half. 2D view shows one clean picture when the glasses stay in 2D.
           </T>
         </View>
@@ -102,7 +102,7 @@ export default function GlassesScreen() {
         <Stepper label="Canvas size (whole app)" value={prefs.canvasScale} display={`${Math.round(prefs.canvasScale * 100)}%`} step={CANVAS.step} min={CANVAS.min} max={CANVAS.max}
           onChange={v => setPrefs({ canvasScale: v })} />
         <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-          <T dim style={{ fontSize: 12, lineHeight: 17 }}>
+          <T dim style={{ fontSize: 10, lineHeight: 15 }}>
             Shrinks the whole app toward the middle, so nothing sits at the blurry edges of the glasses. Text keeps its size. Tap − until the edges look sharp.
           </T>
         </View>
@@ -113,7 +113,7 @@ export default function GlassesScreen() {
           <Text style={{ fontSize: 18 }}>🟢</Text>
           <View style={{ flex: 1 }}>
             <T style={{ fontWeight: '600' }}>Connected to {r.pcName ?? 'your PC'}</T>
-            <T dim style={{ fontSize: 12, marginTop: 2, lineHeight: 17 }}>Changes here go straight to the video playing on the PC and its glasses.</T>
+            <T dim style={{ fontSize: 10, marginTop: 2, lineHeight: 15 }}>Changes here go straight to the video playing on the PC and its glasses.</T>
           </View>
         </View>
       ) : <Preview />}
@@ -127,7 +127,7 @@ export default function GlassesScreen() {
             <Stepper label="Screen size" value={prefs.screenScale} display={`${Math.round(prefs.screenScale * 100)}%`} step={0.05} min={0.5} max={1}
               onChange={v => { setPrefs({ screenScale: v, sideView: false }); local(`Screen size ${Math.round(v * 100)}%`); }} />
             <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-              <T dim style={{ fontSize: 12, lineHeight: 17 }}>
+              <T dim style={{ fontSize: 10, lineHeight: 15 }}>
                 {prefs.sideView ? 'Side View is on. Changing the screen size goes back to the main view.'
                   : 'Make the picture smaller if the edges are hard to see. To watch it change on the glasses, use Screen in the player while a video plays.'}
               </T>
@@ -147,7 +147,7 @@ export default function GlassesScreen() {
             <ListRow glyph="☀︎" label="Brightness" value="L+ / L−" />
             <ListRow glyph="🔊" label="Volume" value="iPhone buttons" />
           </Group>
-          <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4, lineHeight: 17 }}>
+          <T dim style={{ fontSize: 10, marginTop: 6, marginLeft: 4, lineHeight: 15 }}>
             An iPhone app can't change these: VITURE's SDK has no iPhone version. Use the glasses' buttons for them.
           </T>
 
@@ -161,8 +161,8 @@ export default function GlassesScreen() {
               'For Side View, pick a spot above, or tap Side View at the top of the player.',
             ].map((t, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 10, padding: 14 }}>
-                <Text style={{ color: C.accent, fontWeight: '700', width: 16 }}>{i + 1}</Text>
-                <T style={{ flex: 1, lineHeight: 21 }}>{t}</T>
+                <Text style={{ color: C.accent, fontWeight: '700', width: 16, fontSize: 12 }}>{i + 1}</Text>
+                <T style={{ flex: 1, lineHeight: 19 }}>{t}</T>
               </View>
             ))}
           </Group>
@@ -180,7 +180,7 @@ export default function GlassesScreen() {
                     <Text style={st.label}>Placement</Text>
                     <Segmented labels={['Fixed', 'Anchor', 'Follow']} value={PLACEMENTS.indexOf(pc.placement ?? 'fixed')} disabled={!pc.appDrawnScreen}
                       onChange={i => { send({ cmd: 'placement', text: PLACEMENTS[i] }); done(['Fixed', 'Anchor', 'Follow'][i]); }} />
-                    <T dim style={{ fontSize: 12, marginTop: 6, marginBottom: 4 }}>
+                    <T dim style={{ fontSize: 10, marginTop: 6, marginBottom: 4 }}>
                       {!pc.appDrawnScreen ? 'These glasses place the screen themselves: use their own button.'
                         : pc.headTracking === 'none' ? 'Anchor and Follow need head tracking from the Luma Ultra.'
                         : 'Anchor keeps the screen in one place in the room. Follow trails your head. Fixed rides with your head.'}
@@ -193,13 +193,13 @@ export default function GlassesScreen() {
                   <Stepper label="IPD" value={pc.ipdMm ?? 63} display={`${(pc.ipdMm ?? 63).toFixed(1)} mm`} step={SCREEN.ipd.step} min={SCREEN.ipd.min} max={SCREEN.ipd.max}
                     onChange={v => { send({ cmd: 'ipd', value: v }); done(`IPD ${v.toFixed(1)} mm`); }} />
                   <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
-                    <T dim style={{ fontSize: 12 }}>IPD is the distance between your pupils. The glasses' optics cover {SCREEN.ipd.opticsMin}–{SCREEN.ipd.opticsMax} mm.</T>
+                    <T dim style={{ fontSize: 10 }}>IPD is the distance between your pupils. The glasses' optics cover {SCREEN.ipd.opticsMin}–{SCREEN.ipd.opticsMax} mm.</T>
                   </View>
                 </> : <>
                   <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
                     <Text style={st.label}>Mode</Text>
                     <Segmented labels={['Anchor', 'Follow', 'Wide']} value={0} onChange={() => { }} disabled />
-                    <T dim style={{ fontSize: 12, marginTop: 6, marginBottom: 4 }}>Use the glasses' own button, or update the PC app for Anchor and Follow.</T>
+                    <T dim style={{ fontSize: 10, marginTop: 6, marginBottom: 4 }}>Use the glasses' own button, or update the PC app for Anchor and Follow.</T>
                   </View>
                   <Stepper label="Screen size" value={pc.screenScale} display={`${Math.round(pc.screenScale * 100)}%`} step={0.05} min={0.3} max={1}
                     onChange={v => { send({ cmd: 'screenScale', value: v }); done(`Screen size ${Math.round(v * 100)}%`); }} />
@@ -221,14 +221,14 @@ export default function GlassesScreen() {
                   <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
                     <Segmented labels={['2D', '3D (side by side)']} value={pc.glassesStereo == null ? -1 : pc.glassesStereo ? 1 : 0}
                       onChange={i => { send({ cmd: 'stereo', flag: i === 1 }); done(i === 1 ? 'Glasses in 3D' : 'Glasses in 2D'); }} />
-                    <T dim style={{ fontSize: 12, marginTop: 8 }}>Switches the glasses plugged into the PC. The picture blinks for a second while they change.</T>
+                    <T dim style={{ fontSize: 10, marginTop: 8 }}>Switches the glasses plugged into the PC. The picture blinks for a second while they change.</T>
                   </View>
                   {(pc.glassesRefreshRates?.length ?? 0) > 0 && (
                     <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
                       <Text style={st.label}>Refresh rate</Text>
                       <Segmented labels={pc.glassesRefreshRates!.map(hz => `${hz} Hz`)} value={pc.glassesRefreshRates!.indexOf(pc.glassesRefreshHz ?? -1)}
                         onChange={i => { const hz = pc.glassesRefreshRates![i]; send({ cmd: 'refreshRate', value: hz }); done(`${hz} Hz`); }} />
-                      <T dim style={{ fontSize: 12, marginTop: 6 }}>3D runs at 60 or 90 Hz.</T>
+                      <T dim style={{ fontSize: 10, marginTop: 6 }}>3D runs at 60 or 90 Hz.</T>
                     </View>
                   )}
                   {pc.headTracking != null && pc.headTracking !== 'none' && (
@@ -281,7 +281,7 @@ export default function GlassesScreen() {
                 ) : <ListRow glyph="◐" label="Dimming" value="On the glasses" disabled />}
                 <ListRow glyph="🎨" label="Colour mode" value="On the glasses (L1 twice)" disabled />
               </Group>
-              <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4 }}>
+              <T dim style={{ fontSize: 10, marginTop: 6, marginLeft: 4 }}>
                 {ctl ? `Changes go straight to the ${pc.glassesModel ?? 'glasses'} plugged into your PC.`
                   : pc.glassesNote ?? 'Brightness and tint work when the glasses are plugged into the PC.'}
               </T>
@@ -300,7 +300,7 @@ export default function GlassesScreen() {
         </>
       )}
     </ScrollView>
-    {toast && <View pointerEvents="none" style={st.toast}><T style={{ fontSize: 14, textAlign: 'center' }}>{toast}</T></View>}
+    {toast && <View pointerEvents="none" style={st.toast}><T style={{ fontSize: 12, textAlign: 'center' }}>{toast}</T></View>}
     </View>
   );
 }
@@ -315,7 +315,7 @@ function SideView({ done }: { done: (what: string) => void }) {
         <SidePicker value={prefs.sidePosition} on={side}
           onPick={k => { setPrefs({ sideView: true, sidePosition: k }); done(`Side View, ${positionName(k).toLowerCase()}`); }}
           onMain={() => { setPrefs({ sideView: false }); done('Main view'); }} />
-        <T dim style={{ fontSize: 12, marginTop: 8, lineHeight: 17 }}>
+        <T dim style={{ fontSize: 10, marginTop: 8, lineHeight: 15 }}>
           Tap where you want a smaller picture, so you can see the room around it. Main puts it back in the centre. 3D videos show in 2D in Side View, so keep the glasses in 2D.
         </T>
       </View>
@@ -349,7 +349,7 @@ function Preview() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-        <T dim style={{ fontSize: 12, flex: 1 }}>
+        <T dim style={{ fontSize: 10, flex: 1 }}>
           {side
             ? `Preview: Side View, ${positionName(prefs.sidePosition).toLowerCase()}, ${Math.round(prefs.sideScale * 100)}%`
             : `Preview: ${Math.round(prefs.screenScale * 100)}% screen · ${sbs ? '3D view, one picture per eye' : '2D view'}`}
@@ -379,15 +379,15 @@ function SceneTile({ s, phone, color, selected, onPress, onLong }: {
 }
 
 const st = StyleSheet.create({
-  h2: { color: C.text, fontSize: 21, fontWeight: '700', marginTop: 14 },
+  h2: { color: C.text, fontSize: 19, fontWeight: '700', marginTop: 14 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   tile: { width: '48.5%', height: 118, borderRadius: 16, padding: 14, justifyContent: 'flex-end', overflow: 'hidden' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%', backgroundColor: 'rgba(0,0,0,0.22)' },
-  tileName: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 8 },
-  tileDetail: { color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 2 },
+  tileName: { color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 8 },
+  tileDetail: { color: 'rgba(255,255,255,0.85)', fontSize: 10, marginTop: 2 },
   check: { position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   custom: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A', alignItems: 'center', justifyContent: 'center' },
-  label: { color: C.dim, fontSize: 13 },
+  label: { color: C.dim, fontSize: 11 },
   stage: { aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 14, borderWidth: 1, borderColor: '#3A3A3C', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 12, marginTop: 10, borderWidth: 1 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: 200, backgroundColor: 'rgba(44,44,46,0.97)', borderRadius: 14, padding: 12 },

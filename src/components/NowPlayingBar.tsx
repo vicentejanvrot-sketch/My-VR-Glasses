@@ -59,8 +59,8 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 8 },
   cover: { width: 64, height: 40, borderRadius: 8, backgroundColor: C.raised },
   blank: { alignItems: 'center', justifyContent: 'center' },
-  title: { color: C.text, fontSize: 15, fontWeight: '600' },
-  sub: { color: C.dim, fontSize: 12, marginTop: 2 },
+  title: { color: C.text, fontSize: 13, fontWeight: '600' },
+  sub: { color: C.dim, fontSize: 10, marginTop: 2 },
   track: { height: 3, backgroundColor: C.raised, marginHorizontal: -8 },
   fill: { height: 3, backgroundColor: C.accent },
 });

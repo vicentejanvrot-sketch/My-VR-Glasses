@@ -133,7 +133,7 @@ export default function LibraryScreen() {
             </>}
             <SectionHeader title="All videos" count={list.length} />
             {grid(list)}
-            <T dim style={{ fontSize: 12, marginTop: 14, textAlign: 'center' }}>Touch and hold a video for more options.</T>
+            <T dim style={{ fontSize: 10, marginTop: 14, textAlign: 'center' }}>Touch and hold a video for more options.</T>
           </>
         )}
       </ScrollView>
@@ -163,7 +163,7 @@ function Poster({ v, wide, grid, onPress, onLong }: { v: LocalVideo; wide: boole
         </View>
         {wide && (
           <View style={st.wideFoot}>
-            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{v.duration ? `${short(v.duration - v.resume)} left` : `${fmt(v.resume)} watched`}</Text>
+            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '600' }}>{v.duration ? `${short(v.duration - v.resume)} left` : `${fmt(v.resume)} watched`}</Text>
           </View>
         )}
         {progress > 0 && <View style={st.track}><View style={[st.fill, { width: `${Math.min(100, progress * 100)}%` }]} /></View>}
@@ -178,8 +178,8 @@ function Empty({ onAdd }: { onAdd: () => void }) {
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', padding: 30, marginTop: 40 }}>
       <Text style={{ fontSize: 44 }}>🕶️</Text>
-      <T style={{ fontSize: 18, marginTop: 12, textAlign: 'center', fontWeight: '600' }}>No videos on this phone yet</T>
-      <T dim style={{ textAlign: 'center', marginTop: 8, lineHeight: 21 }}>
+      <T style={{ fontSize: 16, marginTop: 12, textAlign: 'center', fontWeight: '600' }}>No videos on this phone yet</T>
+      <T dim style={{ textAlign: 'center', marginTop: 8, lineHeight: 19 }}>
         Add videos from Files or Photos, save a link, or copy files into "My VR Glasses" from your PC with the Files app or Finder.
       </T>
       <Btn label="Add videos" onPress={onAdd} on style={{ marginTop: 18, paddingHorizontal: 24 }} />
@@ -195,8 +195,8 @@ function LinkDialog({ open, onClose, onAdd }: { open: boolean; onClose: () => vo
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <View style={st.dim}>
         <View style={[ui.card, { width: '88%' }]}>
-          <T style={{ fontSize: 18, fontWeight: '600' }}>Add a video link</T>
-          <T dim style={{ marginTop: 4, fontSize: 13 }}>A direct link to an MP4/MOV file or an HLS (.m3u8) stream.</T>
+          <T style={{ fontSize: 16, fontWeight: '600' }}>Add a video link</T>
+          <T dim style={{ marginTop: 4, fontSize: 11 }}>A direct link to an MP4/MOV file or an HLS (.m3u8) stream.</T>
           <TextInput value={url} onChangeText={setUrl} placeholder="https://…" placeholderTextColor={C.dim}
             autoCapitalize="none" autoCorrect={false} keyboardType="url" style={st.input} autoFocus />
           <TextInput value={title} onChangeText={setTitle} placeholder="Title (optional)" placeholderTextColor={C.dim} style={st.input} />
@@ -212,7 +212,7 @@ function LinkDialog({ open, onClose, onAdd }: { open: boolean; onClose: () => vo
 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 6, alignItems: 'center' },
-  search: { flex: 1, backgroundColor: C.card, borderRadius: 18, color: C.text, paddingHorizontal: 14, height: 36, fontSize: 15 },
+  search: { flex: 1, backgroundColor: C.card, borderRadius: 18, color: C.text, paddingHorizontal: 14, height: 36, fontSize: 13 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   portrait: { width: 120 },
   gridItem: { width: '30.5%' },
@@ -222,8 +222,8 @@ const st = StyleSheet.create({
   wideFoot: { position: 'absolute', left: 8, bottom: 9, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
   fill: { height: 3, backgroundColor: C.accent },
-  title: { color: C.text, fontSize: 13, fontWeight: '500', marginTop: 6 },
-  meta: { color: C.dim, fontSize: 11, marginTop: 2 },
+  title: { color: C.text, fontSize: 11, fontWeight: '500', marginTop: 6 },
+  meta: { color: C.dim, fontSize: 9, marginTop: 2 },
   dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  input: { backgroundColor: C.bg, borderRadius: 10, color: C.text, paddingHorizontal: 12, height: 44, marginTop: 10, fontSize: 15 },
+  input: { backgroundColor: C.bg, borderRadius: 10, color: C.text, paddingHorizontal: 12, height: 44, marginTop: 10, fontSize: 13 },
 });

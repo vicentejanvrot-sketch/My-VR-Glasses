@@ -29,7 +29,7 @@ export default function SettingsScreen() {
         <ListRow glyph="🖥" label={r.pcName ?? r.pairing?.host ?? 'Not paired'} value={r.status === 'connected' ? 'Connected' : r.status === 'off' ? '' : r.status === 'error' ? "Can't reach it" : 'Connecting…'} />
         {r.pairing && <ListRow glyph="⏏︎" label="Forget this PC" onPress={() => disconnect(true)} />}
       </Group>
-      <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4, lineHeight: 18 }}>
+      <T dim style={{ fontSize: 10, marginTop: 6, marginLeft: 4, lineHeight: 16 }}>
         Only needed to control videos playing on your PC. Open My VR Glasses on the PC, go to Phone, then scan its QR code from the PC remote tab. Both must be on the same Wi-Fi.
       </T>
 
@@ -39,7 +39,7 @@ export default function SettingsScreen() {
           <View key={t} style={{ padding: 14 }}><T dim>{t}</T></View>
         ))}
       </Group>
-      <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4, lineHeight: 18 }}>
+      <T dim style={{ fontSize: 10, marginTop: 6, marginLeft: 4, lineHeight: 16 }}>
         VITURE's SDK has no iPhone version, so an iPhone app can't send settings to the Luma Ultra. On the iPhone, use the glasses' buttons for these.
       </T>
 
@@ -51,11 +51,11 @@ export default function SettingsScreen() {
           disabled={update === 'checking' || update === 'downloading' || update === 'off'}
           onPress={() => (update === 'ready' ? restartIntoUpdate() : checkForUpdate())} />
       </Group>
-      <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4, lineHeight: 18 }}>
+      <T dim style={{ fontSize: 10, marginTop: 6, marginLeft: 4, lineHeight: 16 }}>
         The app looks for updates when it opens and installs them straight away. If one is found while a video or page is open, it finishes the next time the app opens.
       </T>
-      {update === 'error' && <T style={{ fontSize: 12, marginTop: 6, marginLeft: 4, color: '#FF6B6B' }}>Couldn't check for updates: {updateDetail()}</T>}
-      {fallback && <T style={{ fontSize: 12, marginTop: 6, marginLeft: 4, color: '#FF6B6B' }}>The last update didn't start, so the app is using its built-in code. Reason: {fallback}</T>}
+      {update === 'error' && <T style={{ fontSize: 10, marginTop: 6, marginLeft: 4, color: '#FF6B6B' }}>Couldn't check for updates: {updateDetail()}</T>}
+      {fallback && <T style={{ fontSize: 10, marginTop: 6, marginLeft: 4, color: '#FF6B6B' }}>The last update didn't start, so the app is using its built-in code. Reason: {fallback}</T>}
     </ScrollView>
   );
 }

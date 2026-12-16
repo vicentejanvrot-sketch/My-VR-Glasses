@@ -210,7 +210,7 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
         </View>
       ) : (
         <Pressable onPress={() => setBar(true)} accessibilityLabel="Show toolbar" style={[st.handle, { top: insets.top + 6, left: insets.left + 10 }]}>
-          <Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>⌄ Menu</Text>
+          <Text style={{ color: C.text, fontSize: 11, fontWeight: '600' }}>⌄ Menu</Text>
         </Pressable>
       )}
 
@@ -235,11 +235,11 @@ export default function WebViewer({ url, onClose }: { url: string; onClose: () =
 
       {keyboard > 0 && (
         <Pressable onPress={hideKeyboard} accessibilityLabel="Hide keyboard" style={[st.keyboardBtn, { bottom: keyboard + 8, right: insets.right + 12 }]}>
-          <Text style={{ color: C.onAccent, fontSize: 14, fontWeight: '700' }}>⌨︎ Hide keyboard</Text>
+          <Text style={{ color: C.onAccent, fontSize: 12, fontWeight: '700' }}>⌨︎ Hide keyboard</Text>
         </Pressable>
       )}
 
-      {notice && <View pointerEvents="none" style={[st.notice, { top: pageFull && !picTop ? insets.top + 48 : top + 12 }]}><Text style={{ color: C.text }}>{notice}</Text></View>}
+      {notice && <View pointerEvents="none" style={[st.notice, { top: pageFull && !picTop ? insets.top + 48 : top + 12 }]}><Text style={{ color: C.text, fontSize: 12 }}>{notice}</Text></View>}
     </View>
   );
 }
@@ -249,7 +249,7 @@ function Pill({ label, on, onPress }: { label: string; on?: boolean; onPress: ()
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label.replace(/^✕ /, '')} accessibilityState={{ selected: !!on }}
       style={[st.pill, on && { backgroundColor: C.accent }]}>
-      <Text style={{ color: on ? C.onAccent : C.text, fontSize: 13, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: on ? C.onAccent : C.text, fontSize: 11, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -274,8 +274,8 @@ const st = StyleSheet.create({
   sideFrame: { borderRadius: 10, overflow: 'hidden' },
   bar: { position: 'absolute', left: 0, right: 0, justifyContent: 'center', gap: 6, backgroundColor: '#111' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { color: C.text, fontSize: 15, fontWeight: '700' },
-  sub: { color: C.dim, fontSize: 11, marginTop: 1 },
+  title: { color: C.text, fontSize: 13, fontWeight: '700' },
+  sub: { color: C.dim, fontSize: 9, marginTop: 1 },
   handle: { position: 'absolute', backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
   fullControls: { position: 'absolute', flexDirection: 'row', gap: 8 },
   pill: { backgroundColor: 'rgba(44,44,46,0.9)', borderRadius: 14, paddingHorizontal: 12, height: 28, justifyContent: 'center' },
@@ -284,8 +284,8 @@ const st = StyleSheet.create({
   pupil: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: C.text },
   slash: { position: 'absolute', width: 4, height: 22, borderRadius: 2, backgroundColor: C.text, borderLeftWidth: 1, borderRightWidth: 1, borderColor: 'rgb(44,44,46)', transform: [{ rotate: '45deg' }] },
   panel: { position: 'absolute', backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: 18, padding: 14 },
-  panelTitle: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 6 },
-  panelNote: { color: C.dim, fontSize: 13, marginTop: -4 },
+  panelTitle: { color: C.text, fontSize: 15, fontWeight: '700', marginTop: 6 },
+  panelNote: { color: C.dim, fontSize: 11, marginTop: -4 },
   keyboardBtn: { position: 'absolute', backgroundColor: C.accent, borderRadius: 18, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
   notice: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(28,28,30,0.92)', padding: 10, borderRadius: 12 },
 });

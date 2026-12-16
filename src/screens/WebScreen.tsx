@@ -45,7 +45,7 @@ export default function WebScreen() {
         <Stepper label="Page size" value={pageScale} display={`${Math.round(pageScale * 100)}%`} step={0.05} min={0.5} max={1}
           onChange={setPageScale} />
       </Group>
-      <T dim style={{ fontSize: 12, marginTop: 8, lineHeight: 17 }}>
+      <T dim style={{ fontSize: 10, marginTop: 8, lineHeight: 15 }}>
         You can also switch while a page is open. Pages follow Side View
         {prefs.sideView ? ` (now ${positionName(prefs.sidePosition).toLowerCase()})` : ''}. Sign-ins are kept for next time.
       </T>
@@ -66,7 +66,7 @@ export default function WebScreen() {
       ) : (
         <T dim style={{ marginTop: 10 }}>No saved sites yet.</T>
       )}
-      <T dim style={{ fontSize: 12, marginTop: 6, marginLeft: 4, lineHeight: 17 }}>
+      <T dim style={{ fontSize: 10, marginTop: 6, marginLeft: 4, lineHeight: 15 }}>
         Touch and hold a site to remove it. To add one, open it and tap ☆ Save at the top.
       </T>
 
@@ -76,7 +76,7 @@ export default function WebScreen() {
           'Web apps and websites, like Travel One, Gmail on the web and news or feed sites.',
           'Not the apps installed on your iPhone, like Apple Mail: iOS only lets each app draw itself.',
           'If a site refuses to sign you in here, tell me which one.',
-        ].map(t => <View key={t} style={{ padding: 14 }}><T dim style={{ lineHeight: 20 }}>{t}</T></View>)}
+        ].map(t => <View key={t} style={{ padding: 14 }}><T dim style={{ lineHeight: 18 }}>{t}</T></View>)}
       </Group>
     </ScrollView>
   );
@@ -84,5 +84,5 @@ export default function WebScreen() {
 
 const st = StyleSheet.create({
   bar: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 },
-  input: { flex: 1, backgroundColor: C.card, borderRadius: 12, color: C.text, paddingHorizontal: 14, height: 44, fontSize: 16 },
+  input: { flex: 1, backgroundColor: C.card, borderRadius: 12, color: C.text, paddingHorizontal: 14, height: 44, fontSize: 14 },
 });

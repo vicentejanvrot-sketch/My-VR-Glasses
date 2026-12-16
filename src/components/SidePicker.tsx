@@ -29,7 +29,7 @@ export default function SidePicker({ value, on, onPick, onMain }: {
               <Pressable key={k} onPress={() => (main ? onMain() : onPick(k))}
                 accessibilityRole="button" accessibilityLabel={main ? 'Main view in the centre' : label} accessibilityState={{ selected: sel }}
                 style={({ pressed }) => [st.cell, c === 1 && st.wide, sel ? st.on : st.off, pressed && { opacity: 0.7 }]}>
-                <Text numberOfLines={2} style={[st.text, sel && { color: C.onAccent }, main && { fontSize: 14 }]}>{label}</Text>
+                <Text numberOfLines={2} style={[st.text, sel && { color: C.onAccent }, main && { fontSize: 12 }]}>{label}</Text>
               </Pressable>
             );
           })}
@@ -47,5 +47,5 @@ const st = StyleSheet.create({
   cell: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 2 },
   on: { backgroundColor: C.accent },
   off: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#48484A' },
-  text: { color: C.dim, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  text: { color: C.dim, fontSize: 10, fontWeight: '600', textAlign: 'center' },
 });

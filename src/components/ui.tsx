@@ -23,7 +23,7 @@ export function SectionHeader({ title, count, action, onAction }: { title: strin
   return (
     <View style={s.sectionHeader}>
       <Text style={s.sectionTitle}>{title}{count !== undefined ? <Text style={{ color: C.dim, fontWeight: '400' }}>  {count}</Text> : null}</Text>
-      {action && <Pressable onPress={onAction} hitSlop={10}><Text style={{ color: C.accent, fontSize: 15 }}>{action}</Text></Pressable>}
+      {action && <Pressable onPress={onAction} hitSlop={10}><Text style={{ color: C.accent, fontSize: 13 }}>{action}</Text></Pressable>}
     </View>
   );
 }
@@ -37,7 +37,7 @@ export function Btn({ label, onPress, on, big, disabled, style }: {
       disabled={disabled}
       style={({ pressed }) => [s.btn, on && s.btnOn, big && s.btnBig, disabled && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.96 }] }, style]}
     >
-      <Text style={[s.btnText, on && { color: C.onAccent, fontWeight: '600' }, big && { fontSize: 18 }]}>{label}</Text>
+      <Text style={[s.btnText, on && { color: C.onAccent, fontWeight: '600' }, big && { fontSize: 16 }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -125,36 +125,36 @@ export function Badge({ label, color = C.accent, text = C.onAccent }: { label: s
 }
 
 export const T = ({ children, style, dim, numberOfLines }: { children: React.ReactNode; style?: TextStyle | TextStyle[]; dim?: boolean; numberOfLines?: number }) =>
-  <Text numberOfLines={numberOfLines} style={[{ color: dim ? C.dim : C.text, fontSize: 15 }, style]}>{children}</Text>;
+  <Text numberOfLines={numberOfLines} style={[{ color: dim ? C.dim : C.text, fontSize: 13 }, style]}>{children}</Text>;
 
 export const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, paddingBottom: 4 },
-  headerText: { color: C.text, fontSize: 34, fontWeight: '800', letterSpacing: 0.2 },
+  headerText: { color: C.text, fontSize: 32, fontWeight: '800', letterSpacing: 0.2 },
   card: { backgroundColor: C.card, borderRadius: 14, padding: 14, marginTop: 10 },
-  section: { color: C.dim, fontSize: 13, marginTop: 24, marginBottom: 2, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  section: { color: C.dim, fontSize: 11, marginTop: 24, marginBottom: 2, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 },
-  sectionTitle: { color: C.text, fontSize: 21, fontWeight: '700' },
+  sectionTitle: { color: C.text, fontSize: 19, fontWeight: '700' },
   btn: { backgroundColor: C.raised, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   btnOn: { backgroundColor: C.accent },
   btnBig: { minWidth: 62 },
-  btnText: { color: C.text, fontSize: 15 },
+  btnText: { color: C.text, fontSize: 13 },
   chip: { backgroundColor: C.card, borderRadius: 20, paddingHorizontal: 14, height: 36, justifyContent: 'center', alignItems: 'center' },
-  chipText: { color: C.text, fontSize: 14, fontWeight: '500' },
+  chipText: { color: C.text, fontSize: 12, fontWeight: '500' },
   group: { backgroundColor: C.card, borderRadius: 14, overflow: 'hidden', marginTop: 10 },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: '#3A3A3C', marginLeft: 50 },
   listRow: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 14, gap: 10 },
   listGlyph: { width: 26, textAlign: 'center', fontSize: 18, color: C.accent },
-  listLabel: { color: C.text, fontSize: 16, flexShrink: 1 },
-  listValue: { color: C.dim, fontSize: 15, marginLeft: 'auto', maxWidth: '50%' },
+  listLabel: { color: C.text, fontSize: 14, flexShrink: 1 },
+  listValue: { color: C.dim, fontSize: 13, marginLeft: 'auto', maxWidth: '50%' },
   chevron: { color: '#5A5A5E', fontSize: 24, marginLeft: 4, marginTop: -2 },
   seg: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 10, padding: 3, marginTop: 10 },
   segItem: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', paddingHorizontal: 4 },
-  segText: { color: C.text, fontSize: 13 },
+  segText: { color: C.text, fontSize: 11 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   track: { height: 4, borderRadius: 2, backgroundColor: C.raised, marginTop: 10, overflow: 'hidden' },
   trackFill: { height: 4, backgroundColor: C.accent },
-  label: { color: C.dim, fontSize: 13, marginBottom: 6 },
-  stepValue: { color: C.dim, fontSize: 15, fontVariant: ['tabular-nums'] },
-  badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, overflow: 'hidden' },
+  label: { color: C.dim, fontSize: 11, marginBottom: 6 },
+  stepValue: { color: C.dim, fontSize: 13, fontVariant: ['tabular-nums'] },
+  badge: { fontSize: 8, fontWeight: '800', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, overflow: 'hidden' },
 });
